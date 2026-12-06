@@ -1,0 +1,498 @@
+:root {
+  --bg-gallery: #eef0f3;
+  --surface: rgba(255, 255, 255, 0.88);
+  --ink-cobalt: #183580;
+  --ink-muted: rgba(24, 53, 128, 0.68);
+  --border-soft: rgba(24, 53, 128, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 22% 14%, #f8f9fb 0%, var(--bg-gallery) 64%, #e2e6ee 100%);
+  color: var(--ink-cobalt);
+  font-family: 'Source Sans 3', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+[tabindex]:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ink-cobalt);
+  outline-offset: 2px;
+}
+
+/* Full-screen mobile-first immersive stage */
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+}
+
+.stage-wrap {
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-frame {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  overflow: hidden;
+  box-shadow: none;
+  background: #f1f0f0;
+}
+
+@media (min-width: 640px) {
+  .stage-frame {
+    width: min(100vw, 430px);
+    height: 100dvh;
+    border-radius: 0;
+    box-shadow: 0 0 48px rgba(24, 53, 128, 0.12);
+  }
+}
+
+#ticket-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Full-Stage Tactile Snow-Wiping Overlay */
+.frost-slot {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.frost-slot.is-done {
+  pointer-events: none;
+}
+
+.frost-overlay {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  transition: opacity 0.7s cubic-bezier(0.19, 1, 0.22, 1), transform 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.frost-overlay:active {
+  cursor: grabbing;
+}
+
+.frost-overlay.is-revealed {
+  opacity: 0;
+  transform: scale(1.02);
+  pointer-events: none;
+}
+
+.snow-base-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(132, 156, 184, 0.42)) drop-shadow(0 -1px 2px rgba(255, 255, 255, 0.7));
+}
+
+.snow-particles-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Guided Swipe Gesture Icon & Trail */
+.snow-guide {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: max(12cqw, calc(env(safe-area-inset-bottom) + 42px));
+  transition: opacity 0.35s ease;
+}
+
+.snow-guide.is-hidden {
+  opacity: 0;
+}
+
+.snow-guide-track {
+  position: relative;
+  width: 44cqw;
+  height: 18cqw;
+  margin-bottom: 3cqw;
+}
+
+.snow-guide-trail {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  top: 50%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(24, 53, 128, 0.04), rgba(24, 53, 128, 0.34), rgba(24, 53, 128, 0.04));
+  transform: translateY(-50%) rotate(-8deg);
+}
+
+.snow-guide-hand {
+  position: absolute;
+  left: 4cqw;
+  top: 2cqw;
+  width: 11cqw;
+  height: 11cqw;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 16px rgba(24, 53, 128, 0.18);
+  display: grid;
+  place-items: center;
+  animation: snow-wipe-guide 2.1s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+.snow-guide-hand svg {
+  width: 6.8cqw;
+  height: 6.8cqw;
+}
+
+@keyframes snow-wipe-guide {
+  0% {
+    transform: translate(0, 2cqw) rotate(-8deg) scale(0.95);
+    opacity: 0.35;
+  }
+  20% {
+    opacity: 1;
+    transform: translate(4cqw, 0) rotate(-4deg) scale(1);
+  }
+  50% {
+    transform: translate(26cqw, -3cqw) rotate(8deg) scale(1.03);
+    opacity: 1;
+  }
+  80% {
+    transform: translate(12cqw, 1.5cqw) rotate(-4deg) scale(0.98);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(0, 2cqw) rotate(-8deg) scale(0.95);
+    opacity: 0.35;
+  }
+}
+
+.snow-guide-pill {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(24, 53, 128, 0.16);
+  color: var(--ink-cobalt);
+  padding: 2.2cqw 5cqw;
+  border-radius: 999px;
+  font-size: 3.5cqw;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px rgba(24, 53, 128, 0.12);
+}
+
+/* Top-Right Minimal Snow Controls */
+.snow-controls {
+  position: absolute;
+  top: max(12px, calc(env(safe-area-inset-top) + 8px));
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 30;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.snow-controls.is-hidden {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
+}
+
+.mini-pill {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--ink-cobalt);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(24, 53, 128, 0.1);
+  transition: transform 0.15s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.mini-pill:hover {
+  background: #ffffff;
+}
+
+.mini-pill:active {
+  transform: scale(0.95);
+}
+
+.mini-pill[aria-pressed='false'] {
+  color: var(--ink-muted);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.mini-pill svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+#shovel-btn[hidden] {
+  display: none;
+}
+
+/* Auto-fading Toast Pill */
+.toast-pill {
+  position: fixed;
+  top: max(18px, calc(env(safe-area-inset-top) + 12px));
+  left: 50%;
+  transform: translate(-50%, -10px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(24, 53, 128, 0.9);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 8px 24px rgba(24, 53, 128, 0.22);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  z-index: 60;
+}
+
+.toast-pill.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 639px) {
+  .toast-pill {
+    top: max(58px, calc(env(safe-area-inset-top) + 54px));
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Floating Bottom 3-Button Capsule */
+.floating-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 12px 32px rgba(24, 53, 128, 0.16), 0 2px 8px rgba(24, 53, 128, 0.06);
+  z-index: 50;
+  transition: opacity 0.4s cubic-bezier(0.19, 1, 0.22, 1), transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.floating-dock.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+}
+
+.dock-pill {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--ink-cobalt);
+  background: transparent;
+  transition: transform 0.16s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.dock-pill:hover {
+  background: rgba(24, 53, 128, 0.08);
+}
+
+.dock-pill:active {
+  transform: scale(0.96);
+}
+
+.dock-pill--primary {
+  background: var(--ink-cobalt);
+  color: #ffffff;
+}
+
+.dock-pill--primary:hover {
+  background: #122a68;
+}
+
+.dock-pill svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+/* Blessing Editor Dialog */
+dialog.caption-dialog {
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  background: #ffffff;
+  color: var(--ink-cobalt);
+  padding: 22px;
+  width: min(92vw, 390px);
+  box-shadow: 0 24px 64px rgba(24, 53, 128, 0.2);
+}
+
+dialog.caption-dialog::backdrop {
+  background: rgba(24, 53, 128, 0.28);
+  backdrop-filter: blur(6px);
+}
+
+.panel-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.caption-dialog h2 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+}
+
+.caption-help {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.caption-dialog textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: #f6f7fa;
+  color: var(--ink-cobalt);
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+}
+
+.dialog-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dialog-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border: 1px solid var(--border-soft);
+  color: var(--ink-cobalt);
+  background: #f4f6fa;
+}
+
+.dialog-btn--primary {
+  background: var(--ink-cobalt);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+@media (max-width: 390px) {
+  .floating-dock {
+    gap: 4px;
+    padding: 5px;
+  }
+  .dock-pill {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frost-overlay,
+  .snow-guide-hand,
+  .snow-guide,
+  .floating-dock,
+  .toast-pill,
+  .dock-pill {
+    animation: none;
+    transition: none;
+  }
+}
