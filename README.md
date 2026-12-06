@@ -1,5 +1,7 @@
 # Merry Christmas · 圣诞水晶球盲盒海报生成器
 
+在线体验：https://zoechenbyte.github.io/xmasposter-generator/
+
 纯前端、零后端的移动端优先圣诞水晶球盲盒与海报生成器，基于 Vite + TypeScript + HTML5 Canvas / WebGL（Figma `32:555` 全屏票根视觉规范 + Bayer 16×16 Risograph 滤镜通道）。
 
 ## 主要功能
