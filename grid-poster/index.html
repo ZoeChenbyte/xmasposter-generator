@@ -1,0 +1,1955 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+  <meta name="theme-color" content="#f6f6f5">
+  <title>画板</title>
+  <style>:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", Roboto, "Microsoft YaHei", sans-serif;
+  --glass: rgb(32 32 35 / 90%);
+  --glass-edge: rgb(255 255 255 / 16%);
+  --white: #fff;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --workspace-gray: #f6f6f5;
+  --grid-line: #eaeae9;
+  --grid-stroke: 1px;
+  --lime: #d7ed8b;
+  --paper-width: min(66.6667vw, 50vh);
+  --paper-width: min(66.6667vw, 50dvh);
+  background: var(--workspace-gray);
+  color: #1d1d1f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-width: 260px; }
+button, input, a { font: inherit; }
+button, a, label, #paper { -webkit-tap-highlight-color: transparent; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+button, label, #poster { -webkit-user-select: none; user-select: none; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #87b6ff; outline-offset: -3px; }
+.sr, .hit-focus:not(:focus-visible) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+h2,h3,p { margin: 0; }
+[data-icon] svg { width: 20px; height: 20px; display: block; }
+main { width: 100%; height: 100vh; height: 100dvh; overflow: hidden; display: grid; place-items: center; }
+main {
+  background-color: var(--workspace-gray);
+  background-image: linear-gradient(to right, var(--grid-line) var(--grid-stroke), transparent var(--grid-stroke)),
+    linear-gradient(to bottom, var(--grid-line) var(--grid-stroke), transparent var(--grid-stroke));
+  background-size: 12px 12px;
+  background-position: center;
+}
+@media (min-resolution: 2dppx) { :root { --grid-stroke: .5px; } }
+#workspace { position: relative; isolation: isolate; display: grid; place-items: center; width: var(--paper-width); aspect-ratio: 3 / 4; }
+#paper { position: relative; width: 100%; height: 100%; aspect-ratio: 3 / 4; background: var(--lime); box-shadow: 0 5px 21px rgb(20 24 26 / 5%); }
+#paper.has-image { background: transparent; }
+#poster { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#paper.is-cropping #poster { touch-action: none; cursor: move; }
+.glass { color: #fafafa; background-color: var(--glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 3px 13px rgb(0 0 0 / 13%), inset 0 0 0 1px var(--glass-edge); }
+#empty-upload { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); flex-direction: column; gap: 8px; color: #1d1d1b; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.upload-circle { width: 49px; height: 49px; border-radius: 50%; display: grid; place-items: center; }
+#empty-upload svg { width: 21px; height: 21px; }
+.color-icon { position:relative; display:block; width:22px; height:20px; }
+.color-icon i { position:absolute; left:0; top:0; width:15px; height:15px; border-radius:50%; background:var(--pair-bg, var(--lime)); box-shadow:inset 0 0 0 1px #ffffff61; }
+.color-icon i + i { top:5px; left:7px; background:var(--pair-ink,#19191b); }
+@keyframes swipe-hand { 0%,100% { transform:translateX(-3px); } 48% { transform:translateX(5px); } }
+.hit-focus { pointer-events: none; }
+.hit-focus:focus-visible { position: absolute; z-index: 2; background: #ffffff16; }
+#crop-guide { position: absolute; pointer-events: none; }
+#crop-guide i { position: absolute; left: 0; top: 0; width: 11px; height: 11px; border: solid white; border-width: 2px 0 0 2px; filter: drop-shadow(0 1px 1px #0008); }
+#crop-guide i:nth-child(2) { left: auto; right: 0; transform: rotate(90deg); }
+#crop-guide i:nth-child(3) { top: auto; bottom: 0; transform: rotate(-90deg); }
+#crop-guide i:nth-child(4) { inset: auto 0 0 auto; transform: rotate(180deg); }
+.crop-panel { position:fixed; z-index:4; bottom:max(env(safe-area-inset-bottom),clamp(18px,7dvh,68px));
+  left:0; right:0; margin:auto; width:min(320px,calc(100vw - 24px)); padding:6px;
+  display:flex; align-items:center; gap:8px; border-radius:22px; background:#242526; }
+.crop-panel button { flex:none; width:44px; height:44px; border-radius:50%; }
+#apply-crop { color:#25261e; background:var(--lime); }
+.crop-scale { flex:1; min-width:0; }
+.crop-scale label { display:flex; align-items:center; justify-content:space-between; font-size:.75rem; line-height:1.3; }
+#zoom { width:100%; height:26px; margin:0; accent-color:var(--lime); }
+#zoom-value,#hex { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+#word-form { position: absolute; z-index: 4; display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; gap: 3px; padding: 4px; width: min(240px, calc(100% - 8px)); border-radius: 8px; }
+#word { width: 100%; min-width: 0; height: 44px; border: 0; border-radius: 4px; background: #f7f7f7; color: #161617; text-align: center; font-size: 23px; font-weight: 700; }
+#word-form button { width: 44px; height: 44px; }
+#word-error { grid-column: 1/-1; padding: 4px; font-size: 12px; line-height: 1.4; }
+#word-error:empty { display: none; }
+dialog { border:0; margin:auto; max-height:90dvh; overflow:auto; }
+h2 { font-size:1.05rem; font-weight:650; }
+#dock { --tool-surface:#242526; --tool-text:#fafaf8; --tool-muted:#c6c7c4; --tool-tint:#d7ed8b;
+  position:fixed; z-index:5; left:50%; bottom:max(env(safe-area-inset-bottom), clamp(22px,7dvh,68px)); transform:translateX(-50%);
+  color:var(--tool-text); }
+.tool-row { display:flex; gap:10px; justify-content:center; }
+.tool-row button { display:flex; flex-direction:column; gap:4px; min-width:56px; min-height:56px; padding:8px 10px;
+  color:var(--tool-text); background:var(--tool-surface); border-radius:22px; box-shadow:0 3px 10px #19191915;
+  font-size:.75rem; line-height:1.15; font-weight:570; transition:background 120ms ease, transform 120ms ease; }
+.tool-row button[aria-expanded=true] { background:#484a43; box-shadow:inset 0 0 0 1.5px var(--tool-tint); }
+.tool-row button:active, .tool-page button:active, #panel-close:active { transform:scale(.96); }
+#tool-panel { position:absolute; bottom:calc(100% + 8px); width:min(304px,calc(100vw - 24px)); padding:10px 14px 14px;
+  transform-origin:0 0; background:var(--tool-surface); border-radius:22px; box-shadow:0 8px 28px #0002;
+  max-height:calc(88vh - 85px); max-height:calc(90dvh - 85px); overflow:auto; overscroll-behavior:contain; color-scheme:dark; }
+.tool-heading,.tool-name,.swatch-head,.layout-pager,.palette-tabs,.export-preview { display:flex; align-items:center; }
+.tool-heading,.swatch-head { justify-content:space-between; }
+.tool-name { gap:10px; }
+#panel-symbol, #panel-symbol > span { display:grid; place-items:center; }
+.tool-heading h2 { font-size:1.05rem; line-height:1.4; }
+#panel-close { width:44px; height:44px; border-radius:50%; color:var(--tool-muted); }
+.tool-page { display:grid; gap:8px; }
+.tool-page button,.setting-row,.custom-color,#download { min-height:44px; font-size:.9375rem; }
+.tool-page button,.setting-row,.custom-color { border-radius:11px; }
+.tool-page .action-row,.setting-row,.custom-color { display:flex; align-items:center; justify-content:flex-start; gap:10px; padding:6px 12px; background:#ffffff0d; }
+.action-row span:last-child,.setting-row input,#hex { margin-left:auto; }
+.action-row svg:last-child,.custom-color svg,.layout-pager svg { width:17px; height:17px; }
+.palette-tabs,.layout-pager { gap:8px; }
+.palette-tabs button,.layout-pager button { flex:1; background:#ffffff0d; }
+.palette-tabs button[aria-pressed=true] { background:#ffffff25; box-shadow:inset 0 0 0 1px #ffffff54; }
+.palette-tabs i { height:15px; width:15px; border-radius:50%; box-shadow:inset 0 0 0 1px #fff5; }
+.swatch-head { margin:0 2px -4px; }
+.swatch-head h3 { color:var(--tool-muted); font-weight:500; font-size:.8125rem; }
+#shuffle { min-width:44px; gap:6px; color:var(--tool-text); font-size:.8125rem; }
+#shuffle svg { width:15px; height:15px; }
+#swatches { display:grid; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); }
+.swatch i { width:23px; height:23px; border-radius:50%; box-shadow:inset 0 0 0 1px #fff6; }
+.swatch[aria-pressed=true] i { outline:2px solid var(--tool-text); outline-offset:3px; }
+.custom-color { position:relative; cursor:pointer; }
+.custom-color input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.custom-color:focus-within { outline:2px solid #87b6ff; }
+#hex { color:var(--tool-muted); font-size:.75rem; }
+.back svg { transform:rotate(180deg); }
+.setting-row { cursor:pointer; min-height:50px; line-height:1.4; }
+.setting-row input { appearance:none; flex:0 0 auto; width:36px; height:22px; border-radius:20px; background:#666863; position:relative; cursor:pointer; }
+.setting-row input:before { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .16s ease; }
+.setting-row input:checked { background:var(--tool-tint); }
+.setting-row input:checked:before { transform:translateX(14px); background:#282a21; }
+.export-preview { gap:14px; margin-bottom:4px; }
+#export-img { display:block; flex:none; width:74px; height:99px; object-fit:contain; background:#ffffff0a; -webkit-touch-callout:default; }
+.export-preview div { display:grid; gap:3px; }
+.export-preview b { font-size:1rem; }
+.export-preview span,.export-preview small { color:var(--tool-muted); font-size:.8125rem; }
+#download { display:flex; align-items:center; justify-content:center; gap:7px; border-radius:12px;
+  background:var(--tool-tint); color:#202118; text-decoration:none; font-weight:650; }
+#download[aria-busy=true] { opacity:.55; pointer-events:none; }
+#coach { position:fixed; z-index:6; display:flex; align-items:center; gap:4px; max-width:calc(100vw - 16px);
+  background:#292a27; color:#fff; border-radius:14px; padding:0 4px 0 10px; box-shadow:0 4px 14px #0002; }
+#coach::after { content:""; position:absolute; left:var(--tip-x,50%); margin-left:-5px; bottom:-4px; width:9px; height:9px; background:inherit; transform:rotate(45deg); }
+#coach.below::after { bottom:auto; top:-4px; }
+#coach-text { font-size:.8125rem; line-height:1.4; }
+#coach-icon { display:grid; place-items:center; margin-right:3px; }
+#coach-icon svg { width:16px; height:16px; }
+#coach[data-tip=drag] #coach-icon { animation:swipe-hand 1.55s ease-in-out infinite; }
+#coach button { width:44px; min-height:44px; flex-shrink:0; }
+#coach button svg { width:15px; height:15px; }
+#coach-close { color:#c8c9c4; }
+#word { text-transform:uppercase; }
+#status { pointer-events: none; position: fixed; z-index: 6; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #303033; padding: 9px 13px; border-radius: 8px; color: white; max-width: 94vw; width: max-content; font-size: 12px; text-align: center; }
+#status:empty { display: none; }
+#intro-guide { color-scheme: light; color: #191b13; width: var(--paper-width); max-width: 365px; padding: clamp(15px, 2.5vw, 26px); border-radius: 0; background: var(--lime); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; overflow: auto; }
+#intro-guide::backdrop { background: transparent; }
+body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
+.intro-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.intro-heading h2 { font-size: clamp(19px, 3.7vw, 24px); font-weight: 800; letter-spacing: -.06em; }
+#intro-title:focus { outline: none; }
+#intro-skip { min-width: 44px; min-height: 44px; font-size: 12px; color: #3a421d; }
+.intro-lessons { display: grid; gap: clamp(13px, 2vh, 20px); margin: 14px 0 22px; }
+.intro-lesson { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 9px; align-items: start; }
+.intro-lesson svg { width: 26px; height: 26px; display: block; }
+.intro-lesson b { display: block; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.intro-lesson p { font-size: 12px; line-height: 1.5; color: #414925; }
+.intro-finger { animation: swipe-hand 1.55s ease-in-out infinite; }
+#intro-upload { min-height: 44px; width: 100%; background: #23241f; color: white; font-size: 14px; font-weight: 600; border-radius: 22px; }
+#intro-upload svg { width: 17px; height: 17px; }
+@media (max-width: 350px) { #intro-guide { padding: 12px; } .intro-lesson { gap: 6px; grid-template-columns: 22px minmax(0,1fr); } .intro-lesson svg { width: 21px; } .intro-lessons { gap: 9px; margin: 8px 0 14px; } }
+@media (max-height: 480px) { #intro-guide { width: min(360px, calc(100vw - 28px)); border-radius: 12px; box-shadow: 0 6px 24px #0002; } .intro-lessons { margin: 6px 0 12px; gap: 5px; } }
+@media (prefers-reduced-motion: reduce) { .intro-finger { animation: none; } }
+
+.intro-lessons { margin-bottom:12px; }
+@media (max-height: 500px) { #dock { bottom:max(8px,env(safe-area-inset-bottom)); } .tool-row button { min-height:44px; min-width:64px; flex-direction:row; gap:6px; } #tool-panel { max-height:calc(100dvh - 76px); } }
+@media (prefers-reduced-motion: reduce) { #coach-icon,.tool-row button,.setting-row input:before { animation:none!important; transition:none; } }
+
+#coach { pointer-events:none; }
+#coach button { pointer-events:auto; }
+@media (max-height:500px) { .crop-panel { bottom:max(env(safe-area-inset-bottom),8px); } }
+</style>
+</head>
+<body>
+  <main aria-label="照片画板">
+    <section id="workspace" aria-label="编辑画面">
+      <div id="paper">
+        <canvas id="poster" width="1080" height="1440" aria-label="照片画板"></canvas>
+        <button id="empty-upload"><span class="upload-circle glass" data-icon="plus"></span><span>上传照片</span></button>
+        <button class="hit-focus" id="crop-hit" aria-label="调整照片裁切" hidden></button>
+        <button class="hit-focus" id="word-hit" aria-label="编辑海报文字" hidden></button>
+        <div id="crop-guide" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
+        <form id="word-form" class="glass" hidden>
+          <label class="sr" for="word">一个汉字或最多八个英文字母</label>
+          <input id="word" type="text" aria-describedby="word-error" autocomplete="off" autocapitalize="characters" enterkeyhint="done" spellcheck="false">
+          <button type="submit" aria-label="完成文字编辑" data-icon="check"></button>
+          <span id="word-error" role="alert"></span>
+        </form>
+      </div>
+      <div id="crop-tools" class="glass crop-panel" role="group" aria-label="裁切工具" hidden>
+        <button id="cancel-crop" aria-label="取消裁切" title="取消" data-icon="close"></button>
+        <div class="crop-scale"><label for="zoom">缩放 <output id="zoom-value" for="zoom">1.0×</output></label><input id="zoom" type="range" min="1" max="4" step="0.01" value="1"></div>
+        <button id="center-crop" aria-label="重置裁切" title="重置" data-icon="reset"></button>
+        <button id="apply-crop" aria-label="完成裁切" title="完成" data-icon="check"></button>
+      </div>
+    </section>
+    <div id="dock" hidden>
+      <section id="tool-panel" aria-labelledby="panel-title" hidden>
+        <div class="tool-heading">
+          <div class="tool-name"><span id="panel-symbol" aria-hidden="true"></span><h2 id="panel-title"></h2></div>
+          <button id="panel-close" aria-label="收起面板" data-icon="close"></button>
+        </div>
+        <div id="photo-panel" class="tool-page" hidden>
+          <button class="action-row" id="upload"><span data-icon="image"></span>更换照片<span data-icon="right"></span></button>
+          <button class="action-row" id="crop-action"><span data-icon="crop"></span>调整裁切<span data-icon="right"></span></button>
+        </div>
+        <div id="palette-panel" class="tool-page" hidden>
+          <div class="palette-tabs" aria-label="编辑颜色"><button data-target="bg"><i></i>底色</button><button data-target="ink"><i></i>字色</button></div>
+          <div class="swatch-head"><h3>照片取色</h3><button id="shuffle"><span data-icon="shuffle"></span>换一组</button></div>
+          <div id="swatches"></div>
+          <label class="custom-color"><input id="custom" type="color"><span>自选颜色</span><code id="hex"></code><span data-icon="right"></span></label>
+        </div>
+        <div id="layout-panel" class="tool-page" hidden>
+          <div class="layout-pager"><button id="previous-layout"><span class="back" data-icon="right"></span>上一版</button><button id="next-layout">下一版<span data-icon="right"></span></button></div>
+          <label class="setting-row"><span>三栏底纹</span><input id="show-columns" type="checkbox" role="switch" checked autocomplete="off"></label>
+          <label class="setting-row"><span>显示辅助线</span><input id="show-guides" type="checkbox" role="switch" checked autocomplete="off"></label>
+          <button class="action-row" id="replay-tips"><span data-icon="help"></span>重看操作提示<span data-icon="right"></span></button>
+        </div>
+        <div id="export-panel" class="tool-page" hidden>
+          <div class="export-preview"><img id="export-img" alt="海报预览，可长按保存"><div><b>PNG</b><span>1080 × 1440</span><small>可长按图片保存</small></div></div>
+          <label class="setting-row"><span>导出时叠加辅助线</span><input id="export-guides" type="checkbox" role="switch" autocomplete="off"></label>
+          <a id="download" class="primary" download><span data-icon="download"></span>下载 PNG</a>
+        </div>
+      </section>
+      <div id="tools" class="tool-row" role="group" aria-label="海报工具">
+        <button id="photo-tool" data-panel="photo-panel" aria-controls="photo-panel" aria-expanded="false"><span data-icon="image"></span><span>照片</span></button>
+        <button id="recolor" data-panel="palette-panel" aria-controls="palette-panel" aria-expanded="false"><span class="color-icon" aria-hidden="true"><i></i><i></i></span><span>配色</span></button>
+        <button id="layout-tool" data-panel="layout-panel" aria-controls="layout-panel" aria-expanded="false"><span data-icon="guides"></span><span>版式</span></button>
+        <button id="save" data-panel="export-panel" aria-controls="export-panel" aria-expanded="false"><span data-icon="download"></span><span>保存</span></button>
+      </div>
+    </div>
+    <aside id="coach" aria-label="画板操作提示" hidden>
+      <span id="coach-icon" aria-hidden="true"></span><span id="coach-text" role="status"></span>
+      <button id="coach-next" aria-label="下一条提示" data-icon="right"></button><button id="coach-close" aria-label="结束操作提示" data-icon="close"></button>
+    </aside>
+    <input id="upload-file" type="file" accept="image/*" hidden>
+  </main>
+
+  <dialog id="intro-guide" aria-labelledby="intro-title">
+    <div class="intro-heading"><h2 id="intro-title" tabindex="-1" autofocus>编辑手势</h2><button id="intro-skip">跳过</button></div>
+    <div class="intro-lessons">
+      <div class="intro-lesson">
+        <svg class="intro-swipe" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 3-3M3 7l3 3m-2-3h21m-2-3 3 3-3 3"/><path class="intro-finger" d="M12 20v-7a2 2 0 0 1 4 0v4l3-1 4 2c1 .5 2 1.4 1.7 3l-1 5a2 2 0 0 1-2 1.6H16c-1 0-1.7-.5-2.3-1.2l-4.4-5a1.5 1.5 0 0 1 2-2.2z"/></svg>
+        <div><b>拖动画面换版</b><p>从照片、文字或空白处拖动，松手吸附</p></div>
+      </div>
+      <div class="intro-lesson">
+        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8V5h20v3M16 6v18m-4 0h8"/><path d="m22 25 4-4 2 2-4 4-3 1z"/></svg>
+        <div><b>点一下大字</b><p>一个汉字或 1–8 个字母</p></div>
+      </div>
+      <div class="intro-lesson">
+        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v19a2 2 0 0 0 2 2h20M3 7h19a2 2 0 0 1 2 2v20"/><path d="m12 18 6-6m-4 0h4v4"/></svg>
+        <div><b>点一下照片</b><p>拖动位置，双指缩放裁切</p></div>
+      </div>
+      <div class="intro-lesson">
+        <span data-icon="palette" aria-hidden="true"></span>
+        <div><b>点下方配色</b><p>换底色、字色，或随机搭配</p></div>
+      </div>
+    </div>
+    <button id="intro-upload"><span data-icon="plus"></span>选一张照片</button>
+  </dialog>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <script>(() => {
+  "use strict";
+
+  const WIDTH = 1080;
+  const size = Object.freeze({ w: WIDTH, h: 1440 });
+  const rect = (x, y, w, h) => ({ x, y, w, h });
+
+  const captions = new Map();
+  for (const [words, title, note] of [
+    ["累躺", "I ONLY MEANT TO LIE DOWN FOR A MINUTE.", "WELL, THERE GOES THE WHOLE AFTERNOON."],
+    ["摆闲懒", "I LEFT THE WHOLE AFTERNOON WIDE OPEN.", "SO FAR I’VE REALLY STUCK TO THE PLAN."],
+    ["忙赶", "MY SHOES ARE ON. WHERE ARE MY KEYS?", "FOUND THEM. NOW WHERE DID I PARK?"],
+    ["好赞", "THE LITTLE THINGS WENT RIGHT TODAY.", "I CAUGHT THE BUS WITHOUT EVEN RUNNING."],
+    ["行走", "GIVE ME A SECOND TO GRAB MY COAT.", "YOU CAN TELL ME THE PLAN ON THE WAY."],
+    ["困睡", "I’VE READ THAT SAME LINE THREE TIMES.", "THE NEXT CHAPTER CAN WAIT UNTIL MORNING."],
+    ["醒", "IT TOOK TWO ALARMS AND AN OPEN WINDOW.", "THE COFFEE CAN TAKE IT FROM HERE."],
+    ["急", "SURELY IT’S BEEN TEN MINUTES BY NOW.", "THAT CLOCK HAS BARELY MOVED AT ALL."],
+    ["慢松", "WE’VE GOT TIME FOR THE LONG WAY HOME.", "THERE’S A GOOD BENCH HALFWAY UP THE HILL."],
+    ["静宁", "LET’S LEAVE THE RADIO OFF FOR A WHILE.", "I CAN HEAR THE KETTLE FROM HERE."],
+    ["等盼", "I KEEP LOOKING UP WHEN THE DOOR OPENS.", "ONE OF THESE TIMES IT’LL BE YOU."],
+    ["乐喜笑", "I KEEP LAUGHING AT WHAT YOU SAID.", "IT GETS FUNNIER EVERY TIME I TELL IT."],
+    ["爱甜", "I SAVED THE LAST STRAWBERRY FOR YOU.", "IT WAS THE SWEETEST ONE IN THE BOX."],
+    ["酷帅", "I PRACTICED THAT NOD IN THE MIRROR.", "PRETTY SURE IT LOOKED CASUAL THIS TIME."],
+    ["烦躁", "I’M PUTTING MY PHONE FACE DOWN FOR A BIT.", "THE BUZZING CAN WAIT UNTIL AFTER LUNCH."],
+    ["愁丧", "TODAY CALLED FOR THE REALLY BIG MUG.", "I’LL STAY HERE UNTIL THE TEA GOES COLD."],
+    ["冲拼燃", "I’VE BEEN TALKING ABOUT THIS FOR WEEKS.", "RIGHT THEN, LET’S GIVE IT A PROPER SHOT."],
+    ["玩游", "WE TURNED LEFT TO SEE WHERE IT WENT.", "FOUND A LITTLE SHOP WITH A PINBALL MACHINE."],
+    ["宅", "MY SLIPPERS HAVE HAD A VERY FULL DAY.", "FROM THE COUCH TO THE KITCHEN AND BACK."],
+    ["风", "I HAD MY HAIR JUST RIGHT BEFORE THIS.", "AT LEAST THE LAUNDRY WILL DRY QUICKLY."],
+    ["雨", "WE CAN WAIT UNDER THIS AWNING FOR A BIT.", "I LIKE THE SOUND IT MAKES UP THERE."],
+    ["晴暖", "THE CAT FOUND THE SUNNY SPOT FIRST.", "I CAN FIT IN THE BIT THAT’S LEFT."],
+    ["雪冬", "I WORE TWO PAIRS OF SOCKS TODAY.", "MY TOES WOULD STILL LIKE A WORD."],
+    ["春", "I WALK PAST THAT SAME TREE EVERY MORNING.", "TODAY IT HAD ONE BRIGHT GREEN LEAF."],
+    ["夏", "HOW IS IT STILL LIGHT AFTER DINNER?", "THERE’S TIME FOR ANOTHER LAP AROUND THE BLOCK."],
+    ["秋", "THE AIR SMELLED DIFFERENT THIS MORNING.", "I WENT BACK INSIDE FOR MY OLD SWEATER."],
+    ["饿馋", "I CAN SMELL LUNCH TWO STREETS AWAY.", "I’M FOLLOWING MY NOSE THE REST OF THE WAY."],
+  ]) {
+    for (const single of words) captions.set(single, [title, note]);
+  }
+  captions.set("GIN", ["TWIST THE PEEL RIGHT OVER THE GLASS.", "I LIKE THE LITTLE SPRAY OF LEMON OIL."]);
+  captions.set("YES", ["SAVE ME A SEAT RIGHT NEXT TO YOU.", "I’VE ALREADY CLEARED MY WHOLE AFTERNOON."]);
+  captions.set("NO", ["I’M GIVING THIS ONE A MISS TONIGHT.", "TELL ME ALL ABOUT IT OVER BREAKFAST."]);
+  captions.set("GO", ["MY SHOES ARE TIED AND I’M AT THE DOOR.", "YOU LEAD. I’LL CATCH UP AT THE CORNER."]);
+  captions.set("LOVE", ["I KNOW WHICH MUG YOU ALWAYS REACH FOR.", "IT’S ALREADY SITTING BY THE KETTLE."]);
+  const defaultCaption = ["I FOUND THIS WHILE SCROLLING THROUGH MY PHOTOS.", "I’D FORGOTTEN THAT LITTLE BIT UNTIL NOW."];
+  const alternateCaption = ["SOME THINGS ARE WORTH A SECOND LOOK.", "FUNNY WHAT YOU NOTICE THE NEXT TIME AROUND."];
+  const defaultWords = new Set(defaultCaption.join(" ").match(/[A-Z]+/g));
+  const latinLetters = /^[a-z]+$/i;
+  const hanWord = /^(\p{Script=Han}\p{M}*)。?$/u;
+
+  function normalizeWord(value) {
+    return latinLetters.test(value) ? value.toUpperCase() : value.replace(hanWord, "$1");
+  }
+
+  function displayWord(value) {
+    const word = normalizeWord(value || "好");
+    return latinLetters.test(word) ? word.slice(0, 8) : word.replace(hanWord, "$1。");
+  }
+
+  function captionFor(word) {
+    const key = normalizeWord(String(word || ""));
+    return captions.get(key) || (defaultWords.has(key) ? alternateCaption : defaultCaption);
+  }
+
+  // Source recording: 962 × 1206. The paper (excluding player chrome) is the
+  // 936 × 1170 rectangle starting at (9,16). Map its anchors to the 3:4 output.
+  const sourcePaper = { x: 9, y: 16, w: 936, h: 1170 };
+  function fromRecording(x, y, w, h) {
+    return rect((x - sourcePaper.x) * size.w / sourcePaper.w, (y - sourcePaper.y) * size.h / sourcePaper.h,
+      w * size.w / sourcePaper.w, h * size.h / sourcePaper.h);
+  }
+  const columnFrames = [39, 335.5, 632].map(x => fromRecording(x, 46, 283, 1106));
+  const layouts = [
+    { // Left two columns, 7.674 s
+      name:"左下双栏", photo:fromRecording(39,345,580,807), glyph:fromRecording(632,919,283,231),
+      type:{ title:fromRecording(39,46,580,16), note:fromRecording(39,325,580,6), imprint:fromRecording(632,345,283,16) }
+    },
+    { // Left single column, 1.518 s
+      name:"左侧长图", photo:fromRecording(38,46,284,805), glyph:fromRecording(632,46,283,231),
+      type:{ title:fromRecording(39,1136,580,16), note:fromRecording(39,865,284,6), imprint:fromRecording(632,836,283,16) }
+    },
+    { // Full-width photo, 3.453 s
+      name:"上部通栏", photo:fromRecording(39,46,876,646), glyph:fromRecording(39,921,284,231),
+      type:{ title:fromRecording(336,1136,579,16), note:fromRecording(39,704,580,7), imprint:fromRecording(632,916,283,16) }
+    },
+    { // Photo in the right column, 5.539 s
+      name:"右侧小图", photo:fromRecording(632,582,283,350), glyph:fromRecording(39,46,283,231),
+      type:{ title:fromRecording(39,1136,580,16), note:fromRecording(632,946,283,6), imprint:fromRecording(632,46,283,16) }
+    }
+  ];
+  function geometry(index) {
+    return layouts[index] || layouts[0];
+  }
+
+  function boundedPosition(value) {
+    return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
+  }
+
+  // The stored position is the fraction of overflow cropped off the left/top.
+  // This keeps both ends reachable, at every zoom and photo aspect ratio.
+  function imagePlacement(image, frame, crop = {}) {
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    const zoom = Number.isFinite(crop.zoom) ? Math.max(1, crop.zoom) : 1;
+    const scale = Math.max(frame.w / width, frame.h / height) * zoom;
+    const w = width * scale;
+    const h = height * scale;
+    return rect(
+      frame.x - (w - frame.w) * boundedPosition(crop.x),
+      frame.y - (h - frame.h) * boundedPosition(crop.y),
+      w,
+      h,
+    );
+  }
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  function rgb(hex) {
+    const value = hex.length === 4
+      ? hex.slice(1).split("").map(c => c + c).join("")
+      : hex.slice(1);
+    return [0, 2, 4].map(i => parseInt(value.slice(i, i + 2), 16));
+  }
+
+  function mixColor(a, b, t) {
+    if (a === b) return a;
+    const left = rgb(a);
+    const right = rgb(b);
+    return "#" + left.map((v, i) => Math.round(lerp(v, right[i], t)).toString(16).padStart(2, "0")).join("");
+  }
+
+  function hsl(hex) {
+    const [r, g, b] = rgb(hex).map(channel => channel / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const chroma = max - min;
+    const light = (max + min) / 2;
+    if (!chroma) return { hue: 0, saturation: 0, light };
+    let turn;
+    if (max === r) turn = (g - b) / chroma;
+    else if (max === g) turn = (b - r) / chroma + 2;
+    else turn = (r - g) / chroma + 4;
+    return { hue: (turn * 60 + 360) % 360, saturation: chroma / (1 - Math.abs(2 * light - 1)), light };
+  }
+
+  function mixBackground(a, b, t) {
+    if (a === b) return a;
+    const from = hsl(a), to = hsl(b);
+    // Grays have no meaningful hue. Chromatic pairs instead travel along the
+    // short hue arc with interpolated saturation, including near complements.
+    if (Math.min(from.saturation, to.saturation) < .18) return mixColor(a, b, t);
+    let arc = to.hue - from.hue;
+    if (arc > 180) arc -= 360;
+    if (arc < -180) arc += 360;
+    const hue = from.hue + arc * t;
+    const sat = lerp(from.saturation, to.saturation, t) * 100;
+    const light = lerp(from.light, to.light, t) * 100;
+    return `hsl(${hue}, ${sat}%, ${light}%)`;
+  }
+
+  // The rectangles hold visible ink, not the much taller CSS font line box.
+  // All marks in the recording are single-line, left-aligned capitals.
+  function drawCaption(ctx, text, slot, weight, opacity) {
+    if (!text || opacity <= 0) return;
+    ctx.save();
+    ctx.font = weight + " 128px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    const m = ctx.measureText(text);
+    const width = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+    const height = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+    const scaleY = slot.h / height;
+    const aspect = (size.w / sourcePaper.w) / (size.h / sourcePaper.h);
+    ctx.translate(slot.x, slot.y);
+    // At the same 16 px ink height the two reference labels measure 566 and
+    // 165 px wide. The selected system face needs a 7% width adjustment.
+    ctx.scale(Math.min(slot.w / width, scaleY * aspect * 1.07), scaleY);
+    ctx.globalAlpha = opacity;
+    ctx.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+    ctx.restore();
+  }
+
+  function drawCaptions(ctx, lines, imprint, frame) {
+    ctx.save();
+    ctx.fillStyle = frame.ink;
+    drawCaption(ctx, lines[0], frame.type.title, 730, frame.titleOpacity);
+    drawCaption(ctx, lines[1], frame.type.note, 700, frame.noteOpacity);
+    drawCaption(ctx, imprint, frame.type.imprint, 730, frame.imprintOpacity);
+    ctx.restore();
+  }
+
+  function drawPhoto(ctx, image, frame, draw) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(frame.x, frame.y, frame.w, frame.h);
+    ctx.clip();
+    ctx.drawImage(image, draw.x, draw.y, draw.w, draw.h);
+    ctx.restore();
+  }
+
+  const SINGLE_FONT = '900 256px "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+  const LATIN_FONT = '900 256px "Arial Black", "Helvetica Neue", Roboto, Arial, sans-serif';
+  const STOP_SCALE = .70;
+  const STOP_GAP_RATIO = .60;
+  const GLYPH_STROKE = 3.5;
+
+  function glyphFit(ctx, word, frame, alignBottom) {
+    const isLatinWord = latinLetters.test(word);
+    const hasStop = hanWord.test(word) && word.endsWith("。");
+    const body = hasStop ? word.slice(0, -1) : word;
+    ctx.font = isLatinWord ? LATIN_FONT : SINGLE_FONT;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    const m = ctx.measureText(body);
+    const pad = GLYPH_STROKE / 2;
+    const left = m.actualBoundingBoxLeft + pad;
+    const top = m.actualBoundingBoxAscent + pad;
+    let right = m.actualBoundingBoxRight + pad;
+    let bottom = m.actualBoundingBoxDescent + pad;
+    let stopOrigin = 0, stopDescent = 0;
+    if (hasStop) {
+      const stop = ctx.measureText("。");
+      const stopWidth = stop.actualBoundingBoxLeft + stop.actualBoundingBoxRight;
+      const gap = Math.max(0, ctx.measureText(word).actualBoundingBoxRight - stopWidth - m.actualBoundingBoxRight);
+      const stopLeft = m.actualBoundingBoxRight + gap * STOP_GAP_RATIO;
+      stopOrigin = stopLeft + stop.actualBoundingBoxLeft * STOP_SCALE;
+      stopDescent = stop.actualBoundingBoxDescent;
+      right = stopLeft + (stopWidth + pad) * STOP_SCALE;
+      bottom = Math.max(bottom, stopDescent + pad * STOP_SCALE);
+    }
+    const width = Math.max(1, left + right), height = Math.max(1, top + bottom);
+    const fitX = frame.w / width, fitY = frame.h / height;
+    let scaleX = fitX, scaleY = fitY;
+    if (hasStop) {
+      // Fill the slot for ordinary square characters, while preserving the
+      // proportions of naturally short or narrow glyphs such as 一 and 丨.
+      scaleX = Math.min(fitX, fitY * 1.22);
+      scaleY = Math.min(fitY, fitX * 1.22);
+    } else if (!isLatinWord) {
+      scaleX = scaleY = Math.min(fitX, fitY);
+    }
+    const w = width * scaleX, h = height * scaleY;
+    const anchor = boundedPosition(((frame.x + frame.w / 2) / size.w - 1 / 3) * 3);
+    const x = frame.x + (frame.w - w) * anchor;
+    const y = frame.y + (frame.h - h) * alignBottom;
+    // Place the stop in sheet coordinates so it stays round even if the
+    // character needs a small optical stretch to meet the column edges.
+    const stopX = x + (left + stopOrigin) * scaleX;
+    const stopBottom = y + (top + stopDescent + pad * STOP_SCALE) * scaleY;
+    const stopY = stopBottom - (stopDescent + pad) * STOP_SCALE * scaleX;
+    return { x, y, w, h, left, top, scaleX, scaleY, isLatinWord, hasStop, stopX, stopY };
+  }
+
+  function drawGlyph(ctx, word, fit, ink, opacity) {
+    const { x, y, left, top, scaleX, scaleY } = fit;
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = GLYPH_STROKE;
+    ctx.lineJoin = "round";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scaleX, scaleY);
+    const body = fit.hasStop ? word.slice(0, -1) : word;
+    ctx.strokeText(body, left, top);
+    ctx.fillText(body, left, top);
+    ctx.restore();
+    if (fit.hasStop) {
+      ctx.translate(fit.stopX, fit.stopY);
+      ctx.scale(STOP_SCALE * scaleX, STOP_SCALE * scaleX);
+      ctx.strokeText("。", 0, 0);
+      ctx.fillText("。", 0, 0);
+    }
+    ctx.restore();
+  }
+
+  // Project a few real edges across the whole sheet like type construction
+  // lines. Adjacent letter bearings produce the close pairs in the reference;
+  // limits that coincide with a paper or photo edge are only painted once.
+  function drawGuides(ctx, frame, word, fit) {
+    const { photo } = frame;
+    const xs = [], ys = [];
+    function mark(axis, at, opacity) {
+      const nearby = axis.find(rule => Math.abs(rule.at - at) < 2.5);
+      if (!nearby) axis.push({ at, opacity });
+      else if (opacity > nearby.opacity) Object.assign(nearby, { at, opacity });
+    }
+    mark(xs, columnFrames[0].x, .18);
+    mark(xs, columnFrames[2].x + columnFrames[2].w, .18);
+    mark(ys, columnFrames[0].y, .18);
+    mark(ys, columnFrames[0].y + columnFrames[0].h, .18);
+    mark(xs, photo.x, .30);
+    mark(xs, photo.x + photo.w, .30);
+    mark(ys, photo.y, .30);
+    mark(ys, photo.y + photo.h, .30);
+    if (photo.h > photo.w) mark(xs, photo.x + photo.w / 2, .13);
+    else mark(ys, photo.y + photo.h / 2, .13);
+    mark(ys, frame.type.title.y, .15);
+    mark(ys, frame.type.note.y, .13);
+    const visibility = .35 + .65 * frame.glyphOpacity;
+    mark(xs, fit.x, .39 * visibility);
+    mark(xs, fit.x + fit.w, .39 * visibility);
+    mark(ys, fit.y, .39 * visibility);
+    mark(ys, fit.y + fit.h, .39 * visibility);
+    if (fit.isLatinWord) {
+      const origin = fit.x + fit.left * fit.scaleX;
+      for (let i = 0; i < word.length; i++) {
+        const letter = ctx.measureText(word[i]);
+        const pen = ctx.measureText(word.slice(0, i + 1)).width - letter.width;
+        if (i > 0) mark(xs, origin + (pen - letter.actualBoundingBoxLeft) * fit.scaleX, .30 * visibility);
+        if (i < word.length - 1) mark(xs, origin + (pen + letter.actualBoundingBoxRight) * fit.scaleX, .25 * visibility);
+      }
+    }
+    ctx.save();
+    ctx.fillStyle = frame.bg;
+    const [r, g, b] = rgb(ctx.fillStyle);
+    const lightPaper = .21 * r + .72 * g + .07 * b > 125;
+    function lines(color, opacity) {
+      ctx.fillStyle = color;
+      for (const line of xs) {
+        ctx.globalAlpha = line.opacity * opacity * frame.guideOpacity;
+        ctx.fillRect(line.at - .65, 0, 1.3, size.h);
+      }
+      for (const line of ys) {
+        ctx.globalAlpha = line.opacity * opacity * frame.guideOpacity;
+        ctx.fillRect(0, line.at - .65, size.w, 1.3);
+      }
+    }
+    lines(lightPaper ? "#172022" : "#f6f4e8", 1);
+    // Across a photo the underlying pixels can be much lighter or darker than
+    // the paper. A light countertone keeps the same hairline visible on both.
+    ctx.beginPath();
+    ctx.rect(photo.x, photo.y, photo.w, photo.h);
+    ctx.clip();
+    lines(lightPaper ? "#ffffff" : "#101516", .50);
+    ctx.restore();
+  }
+
+  function frameFor({ layout, image, crop, colors, guides, columns }) {
+    const { photo, glyph, type } = geometry(layout);
+    const ready = image && (image.naturalWidth || image.width) && (image.naturalHeight || image.height);
+    return {
+      photo, glyph, type,
+      placement: ready ? imagePlacement(image, photo, crop) : null,
+      alignBottom: glyph.y + glyph.h / 2 < size.h / 2 ? 0 : 1,
+      glyphOpacity: 1, titleOpacity: 1, noteOpacity: 1, imprintOpacity: 1,
+      columns: columns !== false,
+      guideOpacity: guides ? 1 : 0,
+      bg: colors.bg, ink: colors.ink,
+    };
+  }
+
+  function paint(canvas, { image, word, imprint }, frame) {
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    const scale = Math.min(canvas.width / WIDTH, canvas.height / size.h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = frame.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, (canvas.width - WIDTH * scale) / 2, (canvas.height - size.h * scale) / 2);
+    if (frame.columns) {
+      ctx.fillStyle = "rgba(0,0,0,0.13)";
+      for (const column of columnFrames) ctx.fillRect(column.x, column.y, column.w, column.h);
+    }
+    if (frame.placement) {
+      drawPhoto(ctx, image, frame.photo, frame.placement);
+    }
+    const shown = displayWord(word);
+    const fit = glyphFit(ctx, shown, frame.glyph, frame.alignBottom);
+    if (frame.guideOpacity) drawGuides(ctx, frame, shown, fit);
+    drawCaptions(ctx, captionFor(word || "好"), imprint, frame);
+    if (frame.glyphOpacity > 0) drawGlyph(ctx, shown, fit, frame.ink, frame.glyphOpacity);
+    ctx.restore();
+  }
+
+  function render(canvas, state) {
+    paint(canvas, state, frameFor(state));
+  }
+
+  function mixRect(a, b, t) {
+    return rect(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.w, b.w, t), lerp(a.h, b.h, t));
+  }
+
+  // With linearly moving rectangle edges, blots can intersect only during a
+  // single time interval. Fade the type just before that interval and restore it
+  // afterwards. This also works when a scrubbed gesture reverses direction.
+  function crossingOpacity(a, b, otherA, otherB, t) {
+    let enter = 0, leave = 1;
+    const gaps = (r, o) => [
+      r.x - o.x - o.w, o.x - r.x - r.w,
+      r.y - o.y - o.h, o.y - r.y - r.h,
+    ];
+    const start = gaps(a, otherA), end = gaps(b, otherB);
+    for (let i = 0; i < 4; i++) {
+      const left = start[i], right = end[i];
+      if (left >= 0 && right >= 0) return 1;
+      if (left >= 0) enter = Math.max(enter, left / (left - right));
+      if (right >= 0) leave = Math.min(leave, left / (left - right));
+    }
+    if (enter >= leave) return 1;
+    const ramp = .10;
+    if (t < enter) return Math.min(1, (enter - t) / Math.min(ramp, enter));
+    if (t > leave) return Math.min(1, (t - leave) / Math.min(ramp, 1 - leave));
+    return 0;
+  }
+
+  // Both layouts refer to the same source image. Interpolating its *destination*
+  // and its clipping window separately preserves the image aspect ratio and
+  // covers the window even when a portrait crop becomes a wide landscape crop.
+  function renderTransition(canvas, fromState, toState, progress) {
+    if (progress <= 0) return render(canvas, fromState);
+    if (progress >= 1) return render(canvas, toState);
+    const from = frameFor(fromState);
+    const to = frameFor(toState);
+    const clear = (a, b, c, d) => crossingOpacity(a, b, c, d, progress);
+    const textOpacity = key => Math.min(
+      clear(from.type[key], to.type[key], from.photo, to.photo),
+      clear(from.type[key], to.type[key], from.glyph, to.glyph),
+    );
+    paint(canvas, fromState, {
+      photo: mixRect(from.photo, to.photo, progress),
+      glyph: mixRect(from.glyph, to.glyph, progress),
+      type: {
+        title: mixRect(from.type.title, to.type.title, progress),
+        note: mixRect(from.type.note, to.type.note, progress),
+        imprint: mixRect(from.type.imprint, to.type.imprint, progress),
+      },
+      placement: from.placement && to.placement && mixRect(from.placement, to.placement, progress),
+      alignBottom: lerp(from.alignBottom, to.alignBottom, progress),
+      glyphOpacity: clear(from.glyph, to.glyph, from.photo, to.photo),
+      guideOpacity: lerp(from.guideOpacity, to.guideOpacity, progress),
+      columns: from.columns,
+      imprintOpacity: Math.min(textOpacity("imprint"), clear(from.type.imprint, to.type.imprint, from.type.title, to.type.title),
+        clear(from.type.imprint, to.type.imprint, from.type.note, to.type.note)),
+      titleOpacity: textOpacity("title"),
+      noteOpacity: Math.min(textOpacity("note"), clear(from.type.title, to.type.title, from.type.note, to.type.note)),
+      bg: mixBackground(from.bg, to.bg, progress),
+      ink: mixColor(from.ink, to.ink, progress),
+    });
+  }
+
+  window.Poster = { layouts, size, geometry, normalizeWord, displayWord, captionFor, render, renderTransition, imagePlacement };
+})();
+</script>
+  <script>(function () {
+  "use strict";
+
+  // The supplied display-profile swatch renders as this lime in sRGB.
+  const LIME = "#d7ed8b";
+  const DESIGN_HUES = [73.5, 204, 44, 160, 336, 265, 17, 103];
+  const NEUTRAL = "#888888";
+
+  const chroma = rgb => Math.max(...rgb) - Math.min(...rgb);
+  const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const hex = rgb => "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("");
+  const rgb = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+  const pick = values => values[Math.floor(Math.random() * values.length)];
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const jitter = amplitude => amplitude * (Math.random() * 2 - 1);
+
+  function luminance(color) {
+    const linear = color.map(channel => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  }
+
+  function contrast(first, second) {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function extract(image) {
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) return [NEUTRAL];
+    const scale = Math.min(1, 144 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const bins = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
+      let bin = bins.get(key);
+      if (!bin) bins.set(key, bin = { count: 0, sum: [0, 0, 0] });
+      bin.count++;
+      bin.sum[0] += r;
+      bin.sum[1] += g;
+      bin.sum[2] += b;
+    }
+    if (!bins.size) return [NEUTRAL];
+    const sorted = Array.from(bins.values(), bin => ({
+      count: bin.count, color: bin.sum.map(total => Math.round(total / bin.count))
+    })).sort((a, b) => b.count - a.count);
+    const cutoff = Math.max(2, Math.round(data.length / 4 * 0.0006));
+    const common = sorted.filter(bin => bin.count >= cutoff);
+    const swatches = [];
+    function include(color) {
+      if (swatches.length < 8 && swatches.every(swatch => distance(color, swatch) >= 42)) {
+        swatches.push(color);
+      }
+    }
+    include(sorted[0].color);
+    // Reserve room for a small, distinctly colored object even against a broad neutral field.
+    const accentScore = bin => chroma(bin.color) * Math.log2(1 + bin.count);
+    const accents = common.filter(bin => chroma(bin.color) >= 35).sort((a, b) => accentScore(b) - accentScore(a));
+    for (const bin of accents) {
+      if (swatches.length >= 4) break;
+      include(bin.color);
+    }
+    const tones = common.slice().sort((a, b) => luminance(a.color) - luminance(b.color));
+    if (tones.length) {
+      include(tones[0].color);
+      include(tones[tones.length - 1].color);
+    }
+    common.forEach(bin => include(bin.color));
+    return swatches.map(hex);
+  }
+
+  function toHsl(color) {
+    const [r, g, b] = color.map(channel => channel / 255);
+    const high = Math.max(r, g, b), low = Math.min(r, g, b);
+    const range = high - low, l = (high + low) / 2;
+    if (!range) return { h: 0, s: 0, l };
+    let hue;
+    if (high === r) hue = (g - b) / range;
+    else if (high === g) hue = (b - r) / range + 2;
+    else hue = (r - g) / range + 4;
+    return { h: (hue * 60 + 360) % 360, s: range / (1 - Math.abs(2 * l - 1)), l };
+  }
+
+  function fromHsl(h, s, l) {
+    const amplitude = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map(offset => {
+      const k = (offset + h / 30 + 12) % 12;
+      return Math.round(255 * (l - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    });
+  }
+
+  function clearTone(hue, saturation, lightness) {
+    const s = clamp(saturation, 0.69, 0.85);
+    let l = clamp(lightness, 0.718, 0.775);
+    let color = fromHsl((hue + 360) % 360, s, l);
+    // The same HSL lightness looks darker in the blue-violet range than in lime.
+    while (luminance(color) < 0.38) {
+      l += 0.008;
+      color = fromHsl((hue + 360) % 360, s, l);
+    }
+    return hex(color);
+  }
+
+  function background(value) {
+    const color = rgb(value);
+    if (!chroma(color)) return LIME;
+    const { h, s, l } = toHsl(color);
+    // Accommodate 8-bit rounding; picking an existing safe swatch is idempotent.
+    if (s >= 0.68 && s <= 0.862 && l >= 0.713 && l <= 0.835 &&
+        luminance(color) >= 0.377 && Math.max(...color) >= 231) return hex(color);
+    return clearTone(h, s, l);
+  }
+
+  function photoAccents(source) {
+    // extract() returns the dominant swatch first, then accents ranked by
+    // chroma and coverage. Keep that order and skip neutral surroundings.
+    const strong = source.filter(color => chroma(color) >= 22 && toHsl(color).s >= 0.12);
+    return strong.length ? strong : source.filter(color => chroma(color) > 0);
+  }
+
+  function automaticSwatches(accents) {
+    if (!accents.length) return [LIME, ...DESIGN_HUES.slice(1).map(hue => clearTone(hue, .76, .74))];
+    const recommended = [];
+    function add(value) {
+      if (recommended.length < 8 && recommended.every(other => distance(rgb(value), rgb(other)) >= 28)) {
+        recommended.push(value);
+      }
+    }
+    accents.forEach(color => add(background(hex(color))));
+    for (const offset of [-14, 14, -26, 26, -38, 38]) {
+      for (const color of accents) add(clearTone(toHsl(color).h + offset, .77, .744));
+    }
+    return recommended;
+  }
+
+  function backgroundSwatches(swatches) {
+    const fromPhoto = automaticSwatches(photoAccents(swatches.map(rgb)));
+    return [LIME, ...fromPhoto.filter(value => distance(rgb(value), rgb(LIME)) >= 28)].slice(0, 8);
+  }
+
+  function photoInk(background, swatch, nearBlack) {
+    const { h, s, l } = toHsl(swatch);
+    let light = Math.min(l, nearBlack ? .115 : .24 + jitter(.035));
+    let ink = fromHsl(h, s, light);
+    while (contrast(background, ink) < 4.5) {
+      light *= .86;
+      ink = fromHsl(h, s, light);
+    }
+    return hex(ink);
+  }
+
+  function variations(swatches, count = 4) {
+    if (count < 1) return [];
+    const source = (swatches.length ? swatches : [NEUTRAL]).map(rgb);
+    const accents = photoAccents(source);
+    const recommended = automaticSwatches(accents);
+    const tones = recommended.map(value => toHsl(rgb(value)));
+    function vary(tone) {
+      return clearTone(tone.h + jitter(6), 0.765 + jitter(0.072), 0.748 + jitter(0.028));
+    }
+    const backgrounds = [accents.length ? vary(tones[0]) : LIME];
+    const options = tones.flatMap(tone => [-9, 0, 9].map(offset =>
+      vary({ h: tone.h + offset })
+    ));
+    while (backgrounds.length < count) {
+      const ranked = options.map(bg => ({
+        bg, gap: Math.min(...backgrounds.map(previous => distance(rgb(bg), rgb(previous))))
+      })).sort((a, b) => b.gap - a.gap);
+      const choices = ranked.filter(option => option.gap >= ranked[0].gap * 0.83);
+      backgrounds.push(pick(choices).bg);
+    }
+    const darkest = source.reduce((a, b) => luminance(a) <= luminance(b) ? a : b);
+    return backgrounds.map((value, i) => {
+      const nearBlack = i % 4 === 3;
+      const swatch = nearBlack || !accents.length ? darkest : accents[i % accents.length];
+      return { bg: value, ink: photoInk(rgb(value), swatch, nearBlack) };
+    });
+  }
+
+  function next(swatches, current) {
+    const previous = rgb(current.bg);
+    const options = variations(swatches, 10);
+    const different = options.filter(pair => distance(rgb(pair.bg), previous) >= 52);
+    if (different.length) return pick(different);
+    return options.sort((a, b) => distance(rgb(b.bg), previous) - distance(rgb(a.bg), previous))[0];
+  }
+
+  window.Palette = { extract, background, backgroundSwatches, variations, next };
+})();
+</script>
+  <script>(() => {
+  "use strict";
+
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  function fitAroundFocus(image, rect, start, focus, destination, zoom) {
+    const nextZoom = clamp(zoom, 1, 4);
+    const size = window.Poster.imagePlacement(image, rect, { x: 0.5, y: 0.5, zoom: nextZoom });
+    // Keep the same point of the source photo under the fingers.
+    const left = destination.x - (focus.x - start.x) / start.w * size.w;
+    const top = destination.y - (focus.y - start.y) / start.h * size.h;
+    return {
+      x: size.w > rect.w + 0.001 ? clamp((rect.x - left) / (size.w - rect.w), 0, 1) : 0.5,
+      y: size.h > rect.h + 0.001 ? clamp((rect.y - top) / (size.h - rect.h), 0, 1) : 0.5,
+      zoom: nextZoom
+    };
+  }
+
+  function withZoom(state, zoom) {
+    const rect = window.Poster.geometry(state.layout).photo;
+    const center = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
+    const start = window.Poster.imagePlacement(state.image, rect, state.crop);
+    return fitAroundFocus(state.image, rect, start, center, center, zoom);
+  }
+
+  function bind(canvas, { getState, onSwipe, onTap, onCrop, onSwipeProgress, onSwipeEnd }) {
+    const pointers = new Map();
+    let session = null;
+
+    function position(event, bounds = canvas.getBoundingClientRect()) {
+      const design = window.Poster.size;
+      return {
+        x: (event.clientX - bounds.left) / bounds.width * design.w,
+        y: (event.clientY - bounds.top) / bounds.height * design.h,
+        clientX: event.clientX,
+        clientY: event.clientY
+      };
+    }
+
+    function touchGeometry() {
+      const [a, b] = pointers.values();
+      if (!b) return { focus: a, distance: 0 };
+      return {
+        focus: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        distance: Math.hypot(a.x - b.x, a.y - b.y)
+      };
+    }
+
+    function resetCropAnchor() {
+      session.anchor = {
+        ...touchGeometry(),
+        zoom: session.crop.zoom,
+        placement: window.Poster.imagePlacement(session.image, session.rect, session.crop)
+      };
+    }
+
+    function release(id) {
+      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    }
+
+    function cancel() {
+      const ended = session;
+      const ids = Array.from(pointers.keys());
+      pointers.clear();
+      session = null;
+      ids.forEach(release);
+      if (ended && !ended.cropping && !ended.settled) onSwipeEnd?.(0);
+    }
+
+    function sameState(state) {
+      return session && session.layout === state.layout &&
+        session.designHeight === window.Poster.size.h &&
+        session.image === state.image && session.cropping === state.cropping;
+    }
+
+    function down(event) {
+      if (event.button !== 0) return;
+      const state = getState();
+      if (session && !sameState(state)) cancel();
+      const bounds = canvas.getBoundingClientRect();
+      const p = position(event, bounds);
+      const rect = window.Poster.geometry(state.layout).photo;
+      if (state.cropping && (!state.image || pointers.size >= 2 ||
+          p.x < rect.x || p.y < rect.y || p.x > rect.x + rect.w || p.y > rect.y + rect.h)) return;
+
+      if (!session) {
+        session = {
+          image: state.image, layout: state.layout, cropping: state.cropping,
+          designHeight: window.Poster.size.h,
+          rect, crop: state.crop, origin: p, multi: false, settled: false,
+          width: bounds.width, height: bounds.height, axis: null,
+          samples: [{ distance: 0, t: event.timeStamp ?? Date.now() }]
+        };
+      }
+      pointers.set(event.pointerId, p);
+      canvas.setPointerCapture(event.pointerId);
+      if (pointers.size > 1) {
+        session.multi = true;
+        if (!session.cropping && !session.settled) {
+          session.settled = true;
+          onSwipeEnd?.(0);
+        }
+      }
+      if (state.cropping) resetCropAnchor();
+    }
+
+    function trackSwipe(p, time) {
+      const dx = p.clientX - session.origin.clientX;
+      const dy = p.clientY - session.origin.clientY;
+      if (!session.axis) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
+        // Lock once so a diagonal drag never swaps direction midway through a poster.
+        session.axis = Math.abs(dx) >= Math.abs(dy) ? "horizontal" : "vertical";
+      }
+      const horizontal = session.axis === "horizontal";
+      const distance = horizontal ? dx : dy;
+      const extent = horizontal ? session.width : session.height;
+      const samples = session.samples;
+      samples.push({ distance, t: time });
+      while (samples.length > 1 && time - samples[0].t > 120) samples.shift();
+      onSwipeProgress?.(clamp(-distance / extent, -1, 1));
+    }
+
+    function move(event) {
+      if (!pointers.has(event.pointerId)) return;
+      if (!sameState(getState())) { cancel(); return; }
+      const old = pointers.get(event.pointerId);
+      const p = position(event);
+      pointers.set(event.pointerId, p);
+      if (!session.cropping) {
+        if (!session.multi) trackSwipe(p, event.timeStamp ?? Date.now());
+        return;
+      }
+      if (old.clientX === p.clientX && old.clientY === p.clientY) return;
+      const { focus, distance } = touchGeometry();
+      const anchor = session.anchor;
+      const scale = anchor.distance > 0 ? distance / anchor.distance : 1;
+      session.crop = fitAroundFocus(session.image, session.rect, anchor.placement,
+        anchor.focus, focus, anchor.zoom * scale);
+      onCrop(session.crop);
+    }
+
+    function up(event) {
+      if (!pointers.has(event.pointerId)) return;
+      move(event);
+      if (!session) return;
+      const p = pointers.get(event.pointerId);
+      pointers.delete(event.pointerId);
+      release(event.pointerId);
+      if (pointers.size) {
+        if (session.cropping) resetCropAnchor();
+        return;
+      }
+      const ended = session;
+      session = null;
+      if (ended.cropping || ended.multi) return;
+      if (ended.axis) {
+        const first = ended.samples[0];
+        const last = ended.samples[ended.samples.length - 1];
+        const velocity = (last.distance - first.distance) / Math.max(1, last.t - first.t);
+        const distance = last.distance;
+        const extent = ended.axis === "horizontal" ? ended.width : ended.height;
+        const flick = Math.abs(distance) >= 18 && Math.sign(distance) * velocity >= 0.45;
+        const far = Math.abs(distance) >= clamp(extent * 0.2, 45, 90);
+        const direction = flick || far ? -Math.sign(distance) : 0;
+        if (onSwipeEnd) onSwipeEnd(direction);
+        else if (direction) onSwipe(direction);
+      } else {
+        onTap({ x: p.x, y: p.y });
+      }
+    }
+
+    function interrupt(event) {
+      if (pointers.has(event.pointerId)) cancel();
+    }
+    const handlers = {
+      pointerdown: down, pointermove: move, pointerup: up,
+      pointercancel: interrupt, lostpointercapture: interrupt
+    };
+    Object.entries(handlers).forEach(([type, fn]) => canvas.addEventListener(type, fn));
+    return () => {
+      cancel();
+      Object.entries(handlers).forEach(([type, fn]) => canvas.removeEventListener(type, fn));
+    };
+  }
+
+  window.PosterGestures = { bind, withZoom };
+})();
+</script>
+  <script>(() => {
+  "use strict";
+
+  function create({ canvas, snapshot, getIndex, commit, count }) {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const wrap = index => (index % count + count) % count;
+    let edge = null;
+    let dragStart = null;
+    let travel = null;
+    let frame = 0;
+
+    function between(a, b, progress = 0, direction) {
+      const forward = wrap(b - a);
+      return {
+        a, b, progress, direction: direction ?? (forward <= count / 2 ? 1 : -1),
+        from: snapshot(a), to: snapshot(b)
+      };
+    }
+
+    function paint() {
+      window.Poster.renderTransition(canvas, edge.from, edge.to, edge.progress);
+    }
+
+    function finish(index) {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      edge = null;
+      travel = null;
+      dragStart = null;
+      commit(index);
+    }
+
+    function requestFrame() {
+      if (!frame) frame = requestAnimationFrame(tick);
+    }
+
+    function glide(end, target) {
+      const remaining = Math.abs(end - edge.progress);
+      travel = {
+        start: edge.progress, end, target, time: performance.now(),
+        duration: remaining ? Math.max(85, 370 * Math.sqrt(remaining)) : 0
+      };
+      requestFrame();
+    }
+
+    function tick(time) {
+      frame = 0;
+      if (!edge) return;
+      if (!travel) {
+        if (!reduced.matches) paint();
+        return;
+      }
+      const { start, end, duration, target } = travel;
+      if (reduced.matches) {
+        finish(target);
+        return;
+      }
+      const t = duration ? Math.max(0, Math.min(1, (time - travel.time) / duration)) : 1;
+      edge.progress = t === 1 ? end : start + (end - start) * (1 - (1 - t) ** 3);
+      paint();
+      if (t < 1) {
+        requestFrame();
+        return;
+      }
+      const arrived = end ? edge.b : edge.a;
+      if (arrived === target) finish(arrived);
+      else {
+        edge = between(arrived, target);
+        glide(1, target);
+      }
+    }
+
+    function to(index) {
+      if (!Number.isInteger(index)) return;
+      const target = wrap(index);
+      dragStart = null;
+      if (!edge && target === getIndex()) return;
+      if (reduced.matches) {
+        finish(target);
+        return;
+      }
+      if (!edge) edge = between(getIndex(), target);
+      if (travel && travel.target === target) return;
+      if (target !== edge.a && target !== edge.b && (edge.progress === 0 || edge.progress === 1)) {
+        edge = between(edge.progress ? edge.b : edge.a, target);
+        travel = null;
+      }
+      // For a third destination, continue through a shared endpoint. Restarting
+      // from a static thumbnail here would flash when several are tapped quickly.
+      let end = travel ? travel.end : Number(edge.progress >= 0.5);
+      if (target === edge.a) end = 0;
+      if (target === edge.b) end = 1;
+      glide(end, target);
+    }
+
+    function drag(fraction) {
+      if (!Number.isFinite(fraction)) return;
+      if (!dragStart) {
+        if (!edge && !fraction) return;
+        edge ??= between(getIndex(), wrap(getIndex() + 1), 0, 1);
+        dragStart = { ...edge };
+        travel = null;
+      }
+      const base = dragStart;
+      const position = base.progress + Math.max(-1, Math.min(1, fraction)) * base.direction;
+      let a = base.a, b = base.b, progress = position;
+      if (position < 0) {
+        a = wrap(base.a - base.direction);
+        b = base.a;
+        progress = position + 1;
+      } else if (position > 1) {
+        a = base.b;
+        b = wrap(base.b + base.direction);
+        progress = position - 1;
+      }
+      if (edge.a !== a || edge.b !== b) edge = between(a, b, progress, base.direction);
+      else edge.progress = progress;
+      requestFrame();
+    }
+
+    function release(direction) {
+      if (!dragStart) {
+        if (direction) to(getIndex() + direction);
+        return;
+      }
+      const home = dragStart.progress < 0.5 ? dragStart.a : dragStart.b;
+      const target = direction === edge.direction ? edge.b : edge.a;
+      to(direction ? target : home);
+    }
+
+    function stop() {
+      if (!edge) return;
+      const index = edge.progress < 0.5 ? edge.a : edge.b;
+      edge.progress = index === edge.a ? 0 : 1;
+      paint();
+      finish(index);
+    }
+
+    return { to, drag, release, stop, targetIndex: () => travel?.target ?? getIndex() };
+  }
+
+  window.PosterMotion = { create };
+})();
+</script>
+  <script>(() => {
+  "use strict";
+  const $ = selector => document.querySelector(selector);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const dock = $("#dock");
+  const panel = $("#tool-panel");
+  const row = $("#tools");
+  const buttons = [...row.querySelectorAll("button")];
+  let active = null;
+  let shellMotion = null;
+  let contentMotion = null;
+
+  function positionPanel(trigger) {
+    const anchor = trigger.getBoundingClientRect();
+    const base = dock.getBoundingClientRect();
+    const width = panel.offsetWidth;
+    const left = Math.max(12, Math.min(document.documentElement.clientWidth - width - 12,
+      anchor.left + anchor.width / 2 - width / 2));
+    panel.style.left = (left - base.left) + "px";
+  }
+
+  function stopAnimation() {
+    shellMotion?.cancel();
+    contentMotion?.cancel();
+    shellMotion = contentMotion = null;
+  }
+
+  function shape(source, end) {
+    const sx = source.width / end.width, sy = source.height / end.height;
+    return { transform: 'translate(' + (source.left - end.left) + 'px,' +
+      (source.top - end.top) + 'px) scale(' + sx + ',' + sy + ')',
+      borderRadius: (22 / sx) + 'px / ' + (22 / sy) + 'px' };
+  }
+
+  function reveal(trigger) {
+    const startingRect = panel.hidden ? trigger.getBoundingClientRect() : panel.getBoundingClientRect();
+    stopAnimation();
+    active = trigger;
+    buttons.forEach(el => el.setAttribute("aria-expanded", String(el === trigger)));
+    [...panel.querySelectorAll(".tool-page")].forEach(page => { page.hidden = page.id !== trigger.dataset.panel; });
+    const page = document.getElementById(trigger.dataset.panel);
+    $("#panel-title").textContent = trigger.textContent.trim();
+    const symbol = trigger.firstElementChild.cloneNode(true);
+    $("#panel-symbol").replaceChildren(symbol);
+    panel.hidden = false;
+    panel.inert = false;
+    positionPanel(trigger);
+    if (!reduce.matches && panel.animate) {
+      const dest = panel.getBoundingClientRect();
+      shellMotion = panel.animate([shape(startingRect, dest), {transform:"scale(1.012)",borderRadius:"22px",offset:.82},
+        {transform:"none",borderRadius:"22px"}], {duration:320,easing:"cubic-bezier(.22,.68,.16,1)"});
+      contentMotion = page.animate([{opacity:0, transform:"translateY(5px)"}, {opacity:0,offset:.22},
+        {opacity:1,transform:"none"}], {duration:275,easing:"ease-out"});
+    }
+  }
+
+  function close(restoreFocus = false, immediately = false) {
+    if (!active) {
+      if (immediately) { stopAnimation(); panel.hidden = true; }
+      return;
+    }
+    const trigger = active;
+    const current = panel.getBoundingClientRect();
+    stopAnimation();
+    const full = panel.getBoundingClientRect();
+    active = null;
+    trigger.setAttribute("aria-expanded", "false");
+    if (restoreFocus || panel.contains(document.activeElement)) trigger.focus({preventScroll:true});
+    panel.inert = true;
+    document.dispatchEvent(new Event("postertoolsclose"));
+    if (immediately || reduce.matches || !panel.animate) { panel.hidden = true; return; }
+    const target = trigger.getBoundingClientRect();
+    const page = document.getElementById(trigger.dataset.panel);
+    contentMotion = page.animate([{opacity:1},{opacity:0}],{duration:90,fill:"forwards"});
+    const animation = panel.animate([shape(current, full),shape(target, full)],
+      {duration:185,easing:"cubic-bezier(.34,0,.55,1)",fill:"forwards"});
+    shellMotion = animation;
+    animation.onfinish = () => {
+      if (shellMotion !== animation) return;
+      panel.hidden = true;
+      stopAnimation();
+    };
+  }
+
+  function bind(onOpen) {
+    buttons.forEach(trigger => trigger.addEventListener("click", evt => {
+      if (active === trigger) { close(true); return; }
+      if (onOpen(trigger.dataset.panel) === false) return;
+      reveal(trigger);
+      if (!evt.detail) $("#panel-close").focus({preventScroll:true});
+    }));
+    $("#panel-close").onclick = () => close(true);
+    document.addEventListener("pointerdown", e => {
+      if (active && !dock.contains(e.target)) close(false);
+    }, true);
+    document.addEventListener("focusin", e => {
+      if (active && !dock.contains(e.target)) close(false);
+    });
+    document.addEventListener("keydown", e => {
+      if (active && e.key === "Escape") { e.preventDefault(); close(true); }
+    });
+    window.addEventListener("resize", () => { if (active) positionPanel(active); });
+  }
+
+  window.PosterTools = { bind, close, current: () => active?.dataset.panel };
+})();
+</script>
+  <script>(() => {
+  "use strict";
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+  const canvas = $("#poster");
+  const paper = $("#paper");
+  const icons = {
+    plus: '<path d="M12 4v16M4 12h16"/>',
+    guides: '<path d="M7 3v18M17 3v18M3 8h18M3 16h18"/>',
+    palette: '<circle cx="9" cy="10" r="5"/><path d="M13.2 8.6a5.4 5.4 0 1 1-5.7 7.6"/>',
+    crop: '<path d="M7 3v12a2 2 0 0 0 2 2h12M3 7h12a2 2 0 0 1 2 2v12"/>',
+    text: '<path d="M4 8V5h16v3M12 5v14m-4 0h8"/>',
+    drag: '<path d="M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 .3c0 2-2.5 2-2.5 4.2m0 3h.01"/>',
+    reset: '<path d="M3 10a9 9 0 1 1 1.8 8M3 4v6h6"/>',
+    download: '<path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.3"/><path d="m4 17 5-5 3 3 3-4 5 6"/>',
+    right: '<path d="m9.5 5.5 6 6.5-6 6.5"/>',
+    check: '<path d="m4 12 5 5 11-11"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    shuffle: '<path d="M3 6h3c4 0 6 12 10 12h5m-3-3 3 3-3 3M3 18h3c1.6 0 3-2 4-4m3-5c1.1-2 2-3 4-3h4m-3-3 3 3-3 3"/>'
+  };
+  $$("[data-icon]").forEach(el => {
+    el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' + icons[el.dataset.icon] + "</svg>";
+  });
+
+  const defaultCrop = () => ({ x: .5, y: .5, zoom: 1 });
+  let image = null, word = "好", photoDimensions = "", layout = 0;
+  let versions = [], swatches = [], draftCrop = null, colorTarget = "bg";
+  let loadVersion = 0, loading = false, composing = false, toolsHidden = false;
+  let confirmingCandidate = false;
+  let handledCanvasTap = false;
+  let statusTimer, exportUrl, repaintId = 0;
+  let wheelGesture = null;
+  let resizeFrame = 0;
+  let guideExportPreference = null, exportSerial = 0;
+  const tipKey = "poster.tooltips.v2";
+  const tips = [
+    {key:"drag", icon:"drag", text:"拖动照片、文字或空白处换版"},
+    {key:"word", icon:"text", text:"点大字，可以改字或英文词"},
+    {key:"color", icon:"palette", text:"点配色，换底色或字色"},
+    {key:"crop", icon:"crop", text:"点照片，拖动或双指缩放裁切"}
+  ];
+  let tipIndex = -1, tipTimer = 0;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function scheduleTip() {
+    clearTimeout(tipTimer);
+    const coach = $("#coach");
+    if (coach.hidden || document.hidden || reducedMotion.matches || coach.matches(":focus-within") ||
+        (matchMedia("(hover:hover)").matches && coach.matches(":hover"))) return;
+    tipTimer = setTimeout(() => { if (!coach.hidden && !document.hidden) advanceTip(); }, 6000);
+  }
+  const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh", { granularity:"grapheme" }) : null;
+
+  function notify(message) {
+    $("#status").textContent = message;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { $("#status").textContent = ""; }, 3200);
+  }
+  function finishTips() {
+    clearTimeout(tipTimer);
+    tipIndex = -1;
+    $("#coach").hidden = true;
+    try { localStorage.setItem(tipKey, "1"); } catch {}
+  }
+  function startTips(replay = false) {
+    if (!replay) {
+      try { if (localStorage.getItem(tipKey) === "1") return; } catch {}
+    }
+    tipIndex = 0;
+    paintTip();
+  }
+  function advanceTip(key) {
+    if (tipIndex < 0 || (key && key !== tips[tipIndex].key)) return;
+    if (++tipIndex >= tips.length) finishTips();
+    else paintTip();
+  }
+  function paintTip() {
+    const coach = $("#coach");
+    const tip = tips[tipIndex];
+    coach.hidden = !tip || !image || Boolean(draftCrop) || !$("#word-form").hidden || toolsHidden || Boolean(PosterTools.current());
+    scheduleTip();
+    if (coach.hidden) return;
+    if (coach.dataset.tip !== tip.key) {
+      coach.dataset.tip = tip.key;
+      $("#coach-text").textContent = tip.text;
+      $("#coach-icon").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + icons[tip.icon] + '</svg>';
+      $("#coach-next").setAttribute("aria-label", tipIndex === tips.length-1 ? "完成操作提示" : "下一条提示");
+    }
+    const sheet = paper.getBoundingClientRect();
+    const geo = Poster.geometry(layout, word);
+    const slot = tip.key === "crop" ? geo.photo : geo.glyph;
+    let x = sheet.left + sheet.width * (slot.x + slot.w / 2) / Poster.size.w;
+    let top = sheet.top + sheet.height * slot.y / Poster.size.h;
+    let bottom = sheet.top + sheet.height * (slot.y + slot.h) / Poster.size.h;
+    if (tip.key === "drag") { x = sheet.left + sheet.width/2; top = sheet.top; bottom = sheet.bottom; }
+    if (tip.key === "color") {
+      const btn = $("#recolor").getBoundingClientRect();
+      x = btn.left + btn.width/2; top = btn.top; bottom = btn.bottom;
+    }
+    const w = coach.offsetWidth, h = coach.offsetHeight;
+    const left = Math.max(8,Math.min(x-w/2,document.documentElement.clientWidth-w-8));
+    const below = top < h+14;
+    coach.classList.toggle("below", below);
+    coach.style.left = left+"px";
+    coach.style.top = (below ? bottom+8 : top-h-8)+"px";
+    coach.style.setProperty("--tip-x", Math.max(12,Math.min(w-12,x-left))+"px");
+  }
+  function snapshot(index) {
+    return {
+      image, word, imprint: photoDimensions, layout: index,
+      columns: $("#show-columns").checked, guides: $("#show-guides").checked,
+      crop: index === layout && draftCrop ? draftCrop : versions[index].crop,
+      colors: versions[index].colors
+    };
+  }
+  const motion = PosterMotion.create({ canvas, count: Poster.layouts.length, snapshot, getIndex: () => layout, commit(index) {
+    layout = index;
+    if (image) { drawMain(); updateControls(); }
+  } });
+  function drawMain() {
+    if (image) Poster.render(canvas, snapshot(layout));
+  }
+  function update() {
+    drawMain();
+    updateControls();
+  }
+  function locate(el, rect) {
+    const { w, h } = Poster.size;
+    Object.assign(el.style,{
+      left: (rect.x / w * 100) + "%", top: (rect.y / h * 100) + "%",
+      width: (rect.w / w * 100) + "%", height: (rect.h / h * 100) + "%"
+    });
+  }
+  function updateControls() {
+    const editing = Boolean(draftCrop) || !$("#word-form").hidden;
+    const hideTools = !image || editing;
+    $("#empty-upload").hidden = Boolean(image);
+    $("#dock").hidden = hideTools || toolsHidden;
+    paintTip();
+    $("#crop-hit").hidden = $("#word-hit").hidden = hideTools;
+    paper.classList.toggle("has-image", Boolean(image));
+    paper.classList.toggle("is-cropping", Boolean(draftCrop));
+    $("#crop-tools").hidden = $("#crop-guide").hidden = !draftCrop;
+    $("#save").disabled = !image || editing || loading;
+    canvas.dataset.layout = image ? String(layout) : "";
+    if (!image) return;
+    const geo = Poster.geometry(layout, word), colors = versions[layout].colors;
+    $("#dock").style.setProperty("--pair-bg", colors.bg);
+    $("#dock").style.setProperty("--pair-ink", colors.ink);
+    locate($("#crop-hit"), geo.photo); locate($("#word-hit"), geo.glyph);
+    canvas.setAttribute("aria-label", "海报“" + Poster.displayWord(word) + "”，" + Poster.captionFor(word).join(" / ") +
+      "。原图 " + photoDimensions + " 像素。第 " + (layout + 1) + " 版，共 " + Poster.layouts.length + " 版。拖动画面切换版式");
+    $("#word-hit").setAttribute("aria-label", "编辑海报文字，当前为“" + word + "”");
+  }
+  function markLoading(value) {
+    loading = value;
+    paper.setAttribute("aria-busy", String(value));
+    updateControls();
+  }
+  function readImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+  // Small enough to move every frame on a phone, including large camera uploads.
+  function workingImage(img) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const scale = Math.min(1, 2560 / Math.max(w,h));
+    if (scale === 1) return img;
+    const work = document.createElement("canvas");
+    work.width = Math.max(1, Math.round(w * scale));
+    work.height = Math.max(1, Math.round(h * scale));
+    const ctx = work.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, work.width, work.height);
+    return work;
+  }
+  async function loadPhoto(file) {
+    const serial = ++loadVersion;
+    markLoading(true);
+    let url;
+    try {
+      url = URL.createObjectURL(file);
+      const full = await readImage(url);
+      if (serial !== loadVersion) return;
+      const nextImage = workingImage(full);
+      const tones = Palette.extract(nextImage);
+      const nextVersions = Palette.variations(tones, Poster.layouts.length).map(colors => ({ colors, crop: defaultCrop() }));
+      stopMotion();
+      closeWord(false);
+      draftCrop = null;
+      image = nextImage; swatches = tones; versions = nextVersions;
+      photoDimensions = full.naturalWidth + " × " + full.naturalHeight;
+      layout = 0; word = "好"; toolsHidden = false;
+      guideExportPreference = null;
+      update();
+      notify("");
+      startTips();
+    } catch {
+      if (serial === loadVersion) notify("这张照片暂时无法读取，请换一张 JPG、PNG 或 WebP。");
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      if (serial === loadVersion) markLoading(false);
+    }
+  }
+  function go(index) {
+    if (!image || draftCrop || loading) return;
+    clearWheel();
+    if (!closeWord(true)) return;
+    motion.to((index + Poster.layouts.length) % Poster.layouts.length);
+  }
+  function startCrop() {
+    if (!image || loading || draftCrop) return;
+    stopMotion();
+    if (!closeWord(true)) return;
+    const trigger = PosterTools.current() ? $("#tool-panel") : $("#photo-tool");
+    const origin = trigger.getBoundingClientRect();
+    PosterTools.close(false, true);
+    advanceTip("crop");
+    draftCrop = { ...versions[layout].crop };
+    locate($("#crop-guide"), Poster.geometry(layout, word).photo);
+    paintCrop(); updateControls();
+    const controls = $("#crop-tools");
+    if (controls.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const dest = controls.getBoundingClientRect();
+      controls.animate([{transform:"translate(" + (origin.x + origin.width/2 - dest.x - dest.width/2) + "px," +
+        (origin.bottom - dest.bottom) + "px) scale(.78)", opacity:.25}, {transform:"none",opacity:1}],
+        {duration:220,easing:"cubic-bezier(.2,.8,.2,1)"});
+    }
+  }
+  function paintCrop() {
+    if (!draftCrop) return;
+    drawMain();
+    $("#zoom").value = draftCrop.zoom;
+    $("#zoom-value").textContent = Number(draftCrop.zoom).toFixed(1) + "×";
+  }
+  function changeCrop(crop) {
+    draftCrop = crop;
+    if (repaintId) return;
+    repaintId = requestAnimationFrame(() => { repaintId = 0; paintCrop(); });
+  }
+  function endCrop(keep) {
+    if (!draftCrop) return;
+    if (keep) versions[layout].crop = draftCrop;
+    draftCrop = null; update();
+  }
+  function wordError(value) {
+    value = Poster.normalizeWord(value);
+    if (!value) return "请输入一个字，或 1–8 个英文字母。";
+    if (/\s/u.test(value)) return "文字中不能有空格或换行。";
+    if (/^[A-Za-z]+$/.test(value)) return value.length > 8 ? "英文最多 8 个字母，请缩短后再完成。" : "";
+    if (/\p{Cc}/u.test(value) || /^\p{Default_Ignorable_Code_Point}+$/u.test(value)) return "请输入可见的文字。";
+    const single = segmenter
+      ? segmenter.segment(value)[Symbol.iterator]().next().value.segment === value
+      : /^(?:\p{Regional_Indicator}{2}|[^\p{M}\u200d](?:\p{M}|\p{Emoji_Modifier})*(?:\u200d[^\p{M}\u200d](?:\p{M}|\p{Emoji_Modifier})*)*)$/u.test(value);
+    if (single) return "";
+    return /[A-Za-z]/.test(value) ? "英文只能包含 1–8 个 A–Z 字母，不能混用其他字符。" : "请只输入一个字，或 1–8 个英文字母。";
+  }
+  function showWordError(message) {
+    const error = $("#word-error");
+    error.textContent = message;
+    error.hidden = !message;
+    $("#word").setAttribute("aria-invalid", String(Boolean(message)));
+    positionWordForm();
+  }
+  function positionWordForm() {
+    const form = $("#word-form");
+    if (form.hidden) return;
+    const box = paper.getBoundingClientRect(), visible = window.visualViewport;
+    const glyph = Poster.geometry(layout, word).glyph;
+    const x = (glyph.x + glyph.w / 2) / Poster.size.w * box.width;
+    const y = (glyph.y + glyph.h / 2) / Poster.size.h * box.height;
+    const left = Math.max(0, (visible?.offsetLeft ?? 0) - box.left) + 4;
+    const top = Math.max(0, (visible?.offsetTop ?? 0) - box.top) + 4;
+    const right = Math.min(box.width, (visible?.offsetLeft ?? 0) + (visible?.width ?? innerWidth) - box.left) - 4;
+    const bottom = Math.min(box.height, (visible?.offsetTop ?? 0) + (visible?.height ?? innerHeight) - box.top) - 4;
+    form.style.left = Math.max(left, Math.min(right - form.offsetWidth, x - form.offsetWidth / 2)) + "px";
+    form.style.top = Math.max(top, Math.min(bottom - form.offsetHeight, y - form.offsetHeight / 2)) + "px";
+  }
+  function startWord() {
+    if (!image || loading || draftCrop) return;
+    stopMotion();
+    advanceTip("word");
+    PosterTools.close(false, true);
+    const form = $("#word-form");
+    form.hidden = false;
+    showWordError("");
+    updateControls();
+    $("#word").value = word; $("#word").focus({preventScroll:true}); $("#word").select();
+  }
+  function closeWord(keep) {
+    if ($("#word-form").hidden) return true;
+    const input = $("#word");
+    if (keep) {
+      if (composing) return false;
+      const message = wordError(input.value);
+      if (message) {
+        showWordError(message);
+        input.focus({ preventScroll: true });
+        return false;
+      }
+      word = Poster.normalizeWord(input.value);
+    }
+    $("#word-form").hidden = true;
+    composing = false;
+    showWordError("");
+    input.blur();
+    resizePreview();
+    update();
+    return true;
+  }
+  function inside(point, rect) {
+    return point.x >= rect.x && point.y >= rect.y && point.x <= rect.x + rect.w && point.y <= rect.y + rect.h;
+  }
+  function clearWheel() {
+    if (wheelGesture) clearTimeout(wheelGesture.timer);
+    wheelGesture = null;
+  }
+  function stopMotion() {
+    clearWheel();
+    motion.stop();
+  }
+  function finishWheel() {
+    if (!wheelGesture) return;
+    const { distance, width, started, last, speed } = wheelGesture;
+    clearWheel();
+    const flick = last - started < 180 && Math.abs(distance) >= 18 && speed >= 0.45;
+    const commit = Math.abs(distance) >= Math.min(85, width * 0.2) || flick;
+    if (commit) advanceTip("drag");
+    motion.release(commit ? Math.sign(distance) : 0);
+  }
+  $("#workspace").addEventListener("wheel", event => {
+    if (!image || draftCrop || loading || !$("#word-form").hidden || event.ctrlKey ||
+        event.target.closest("button, label, input, form, dialog, .rail")) return;
+    let delta = event.deltaX;
+    if (event.shiftKey && Math.abs(event.deltaY) > Math.abs(delta)) delta = event.deltaY;
+    if (!delta || (!event.shiftKey && Math.abs(delta) <= Math.abs(event.deltaY) * 1.2)) return;
+    event.preventDefault();
+    const now = performance.now();
+    const width = canvas.getBoundingClientRect().width;
+    if (event.deltaMode === 1) delta *= 16;
+    if (event.deltaMode === 2) delta *= width;
+    if (!wheelGesture) wheelGesture = { distance: 0, width, started: now, last: now, speed: 0, timer: 0 };
+    const gesture = wheelGesture;
+    const elapsed = Math.max(16, now - gesture.last);
+    gesture.speed = Math.abs(delta) / elapsed;
+    gesture.distance = Math.max(-width, Math.min(width, gesture.distance + delta));
+    gesture.last = now;
+    motion.drag(gesture.distance / width);
+    clearTimeout(gesture.timer);
+    gesture.timer = setTimeout(finishWheel, 135);
+  }, { passive: false });
+  canvas.addEventListener("pointerdown", finishWheel);
+  const gestureState = () => ({ layout, cropping: !!draftCrop, crop: draftCrop || versions[layout]?.crop || defaultCrop(), image });
+  PosterGestures.bind(canvas, {
+    getState: gestureState,
+    onSwipeProgress(delta) {
+      if (image && !loading && $("#word-form").hidden) {
+        motion.drag(delta);
+      }
+    },
+    onSwipeEnd(dir) {
+      if (image && !loading && $("#word-form").hidden) {
+        if (dir) advanceTip("drag");
+        motion.release(dir);
+      }
+    },
+    onTap(point) {
+      if (!image || loading) return;
+      handledCanvasTap = true;
+      if (!$("#word-form").hidden) { closeWord(true); return; }
+      const settling = motion.targetIndex() !== layout;
+      stopMotion();
+      if (settling) return;
+      const g = Poster.geometry(layout, word);
+      if (inside(point,g.glyph)) startWord();
+      else if (inside(point,g.photo)) startCrop();
+      else {
+        toolsHidden = !toolsHidden;
+        updateControls();
+      }
+    },
+    onCrop: changeCrop
+  });
+  function selectColorTarget(target) {
+    colorTarget = target;
+    const choices = target === "bg" ? Palette.backgroundSwatches(swatches) : swatches;
+    $("#swatches").replaceChildren(...choices.map(hex => {
+      const btn = document.createElement("button"); btn.className = "swatch"; btn.dataset.color = hex;
+      btn.setAttribute("aria-label", "使用照片色 " + hex);
+      const dot = document.createElement("i"); dot.style.backgroundColor = hex; btn.append(dot);
+      btn.onclick = () => setColor(hex);
+      return btn;
+    }));
+    syncPalette();
+  }
+  function syncPalette() {
+    const colors = versions[layout].colors, current = colors[colorTarget];
+    $$(".palette-tabs button").forEach(el => {
+      el.setAttribute("aria-pressed", el.dataset.target === colorTarget);
+      el.firstElementChild.style.backgroundColor = colors[el.dataset.target];
+    });
+    $$(".swatch").forEach(el => el.setAttribute("aria-pressed", el.dataset.color.toLowerCase() === current.toLowerCase()));
+    $("#custom").value = current; $("#hex").textContent = current.toUpperCase();
+  }
+  function setColor(color) {
+    versions[layout].colors[colorTarget] = colorTarget === "bg" ? Palette.background(color) : color;
+    syncPalette(); update();
+  }
+  async function prepareExport() {
+    const serial = ++exportSerial;
+    const download = $("#download");
+    download.removeAttribute("href");
+    download.setAttribute("aria-busy","true");
+    $("#export-img").removeAttribute("src");
+    if (exportUrl) { URL.revokeObjectURL(exportUrl); exportUrl = null; }
+    try {
+      const state = { ...snapshot(layout), guides: $("#export-guides").checked };
+      const output = document.createElement("canvas");
+      output.width = Poster.size.w; output.height = Poster.size.h;
+      Poster.render(output, state);
+      const name = "海报-" + word.replace(/[/\\]/g, "_") + "-" + (layout+1) + ".png";
+      const blob = await new Promise(resolve => output.toBlob(resolve, "image/png"));
+      if (serial !== exportSerial) return;
+      if (!blob) throw new Error("empty export");
+      exportUrl = URL.createObjectURL(blob);
+      $("#export-img").src = exportUrl;
+      download.href = exportUrl;
+      download.download = name;
+    } catch {
+      if (serial === exportSerial) notify("海报生成失败，请重新点保存。");
+    } finally {
+      if (serial === exportSerial) {
+        download.setAttribute("aria-busy","false");
+      }
+    }
+  }
+  function choosePhoto() { $("#upload-file").click(); }
+  function setUpIntro() {
+    const guide = $("#intro-guide");
+    const key = "single-glyph-poster.intro.seen.v1";
+    try {
+      if (localStorage.getItem(key) === "1") return;
+    } catch { /* File URLs and privacy settings can disable persistent storage. */ }
+
+    function rememberIntro() {
+      try { localStorage.setItem(key, "1"); } catch { /* The guide still closes for this visit. */ }
+    }
+    function dismissIntro() {
+      rememberIntro();
+      guide.close();
+    }
+    guide.addEventListener("cancel", event => { event.preventDefault(); dismissIntro(); });
+    guide.addEventListener("close", rememberIntro);
+    window.addEventListener("pagehide", () => { if (!guide.open) rememberIntro(); }, { once: true });
+    $("#intro-skip").onclick = dismissIntro;
+    $("#intro-upload").onclick = () => {
+      dismissIntro();
+      choosePhoto();
+    };
+    guide.showModal();
+  }
+  $("#empty-upload").onclick = choosePhoto;
+  $("#upload").onclick = () => { PosterTools.close(true,true); choosePhoto(); };
+  $("#upload-file").onchange = e => {
+    const file = e.target.files[0]; e.target.value = "";
+    if (file) loadPhoto(file);
+  };
+  PosterTools.bind(id => {
+    if (!image || loading || !closeWord(true)) return false;
+    stopMotion();
+    if (id === "palette-panel") { advanceTip("color"); selectColorTarget("bg"); }
+    if (id === "export-panel") {
+      $("#export-guides").checked = guideExportPreference ?? $("#show-guides").checked;
+      prepareExport();
+    }
+    $("#coach").hidden = true;
+  });
+  document.addEventListener("postertoolsclose", paintTip);
+  $("#show-columns").onchange = $("#show-guides").onchange = () => { stopMotion(); update(); };
+  $("#export-guides").onchange = e => {
+    guideExportPreference = e.target.checked;
+    prepareExport();
+  };
+  $("#crop-action").onclick = startCrop;
+  $("#previous-layout").onclick = () => { advanceTip("drag"); go(motion.targetIndex()-1); };
+  $("#next-layout").onclick = () => { advanceTip("drag"); go(motion.targetIndex()+1); };
+  $("#coach-next").onclick = () => advanceTip();
+  $("#coach-close").onclick = finishTips;
+  $("#coach").addEventListener("pointerenter", scheduleTip);
+  $("#coach").addEventListener("pointerleave", scheduleTip);
+  $("#coach").addEventListener("focusin", scheduleTip);
+  $("#coach").addEventListener("focusout", () => requestAnimationFrame(scheduleTip));
+  canvas.addEventListener("pointerdown", () => clearTimeout(tipTimer));
+  canvas.addEventListener("pointerup", scheduleTip);
+  canvas.addEventListener("pointercancel", scheduleTip);
+  document.addEventListener("visibilitychange", scheduleTip);
+  reducedMotion.addEventListener("change", scheduleTip);
+  $("#replay-tips").onclick = () => { PosterTools.close(true,true); startTips(true); };
+  $("#crop-hit").onclick = startCrop;
+  $("#word-hit").onclick = startWord;
+  $("#cancel-crop").onclick = () => endCrop(false);
+  $("#apply-crop").onclick = () => endCrop(true);
+  $("#center-crop").onclick = () => changeCrop(defaultCrop());
+  $("#zoom").oninput = e => changeCrop(PosterGestures.withZoom(gestureState(), Number(e.target.value)));
+  $("#word-form").onsubmit = e => { e.preventDefault(); if (!composing && !confirmingCandidate) closeWord(true); };
+  function updateWordInput() {
+    const input = $("#word");
+    if (/^[A-Za-z]+$/.test(input.value) && /[a-z]/.test(input.value)) {
+      const {selectionStart, selectionEnd, selectionDirection} = input;
+      input.value = input.value.toUpperCase();
+      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    }
+    if (!$("#word-error").hidden) showWordError(wordError(input.value));
+  }
+  $("#word").oncompositionstart = () => { composing = true; };
+  $("#word").oncompositionend = () => {
+    composing = false;
+    updateWordInput();
+  };
+  $("#word").oninput = e => {
+    if (!composing && !e.isComposing) updateWordInput();
+  };
+  $("#word").onkeydown = e => {
+    if (e.isComposing || composing || e.keyCode === 229) {
+      if (e.key === "Enter") {
+        confirmingCandidate = true;
+        setTimeout(() => { confirmingCandidate = false; }, 0);
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (e.key === "Escape") { e.preventDefault(); closeWord(false); }
+  };
+  document.addEventListener("pointerdown", e => {
+    handledCanvasTap = false;
+    if (e.target !== canvas && !$("#word-form").hidden && !$("#word-form").contains(e.target) && !closeWord(true)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  document.addEventListener("click", e => {
+    if (!handledCanvasTap) return;
+    handledCanvasTap = false;
+    // A touch released on the artwork can send its synthetic click to the editor
+    // that just opened under the finger. A fresh pointerdown always clears this.
+    if (e.detail > 0) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $$(".palette-tabs button").forEach(el => el.onclick = () => selectColorTarget(el.dataset.target));
+  $("#custom").oninput = $("#custom").onchange = e => setColor(e.target.value);
+  $("#shuffle").onclick = () => {
+    versions[layout].colors = Palette.next(swatches, versions[layout].colors);
+    syncPalette(); update();
+  };
+  $$("dialog").forEach(dialog => {
+    dialog.querySelector(".close")?.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+    });
+  });
+  document.addEventListener("keydown", e => {
+    if (!image || $("dialog[open]") || PosterTools.current() || !$("#word-form").hidden) return;
+    if (draftCrop) {
+      if (e.key === "Escape") { e.preventDefault(); endCrop(false); }
+      return;
+    }
+    if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault(); go(motion.targetIndex() + (e.key === "ArrowRight" ? 1 : -1));
+    }
+  });
+  function resizePreview() {
+    const visual = paper.getBoundingClientRect();
+    if (visual.width <= 0 || visual.height <= 0) return;
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    const unit = Math.max(1, Math.min(640, Math.round(Math.min(visual.width / 3, visual.height / 4) * scale)));
+    const width = unit * 3, height = unit * 4;
+    positionWordForm(); paintTip();
+    if (canvas.width === width && canvas.height === height) return;
+    if (image) stopMotion();
+    canvas.width = width; canvas.height = height;
+    update();
+  }
+  function scheduleResize() {
+    if (resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; resizePreview(); });
+  }
+  updateControls();
+  resizePreview();
+  new ResizeObserver(resizePreview).observe(paper);
+  window.addEventListener("resize", scheduleResize);
+  window.visualViewport?.addEventListener("resize", scheduleResize);
+  window.visualViewport?.addEventListener("scroll", positionWordForm);
+  setUpIntro();
+})();
+</script>
+</body>
+</html>
