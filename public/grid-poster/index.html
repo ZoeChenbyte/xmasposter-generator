@@ -542,7 +542,42 @@ h2 { font-size:1.05rem; font-weight:650; }
   const LATIN_FONT = '900 256px "Arial Black", "Helvetica Neue", Roboto, Arial, sans-serif';
   const STOP_SCALE = .70;
   const STOP_GAP_RATIO = .60;
+  const STOP_HOLE_RATIO = .44;
   const GLYPH_STROKE = 3.5;
+
+  const MASK_SCALE = 3;
+  let cachedHan = null;
+
+  function hanMask(word) {
+    if (cachedHan?.word === word) return cachedHan.mask;
+    // Some WebKit fonts report the entire em square as the horizontal ink.
+    // Crop the actual painted pixels once, before tinting or scaling them.
+    const surface = document.createElement("canvas");
+    surface.width = surface.height = 1024;
+    const brush = surface.getContext("2d", {willReadFrequently:true});
+    brush.font = SINGLE_FONT.replace("256px", (256 * MASK_SCALE) + "px");
+    brush.lineWidth = GLYPH_STROKE * MASK_SCALE;
+    brush.lineJoin = "round";
+    brush.strokeText(word, 100, 775);
+    brush.fillText(word, 100, 775);
+    let mask = null;
+    try {
+      const pixels = brush.getImageData(0,0,surface.width,surface.height).data;
+      let left = surface.width, top = surface.height, right = -1, bottom = -1;
+      for (let y = 0, i = 3; y < surface.height; y++) {
+        for (let x = 0; x < surface.width; x++, i += 4) {
+          if (pixels[i] < 16) continue;
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          bottom = y;
+        }
+      }
+      if (right >= left) mask = {surface, brush, x:left, y:top, w:right-left+1, h:bottom-top+1, ink:"#000000"};
+    } catch { /* If pixel reads are unavailable, draw the character as text. */ }
+    cachedHan = {word, mask};
+    return mask;
+  }
 
   function glyphFit(ctx, word, frame, alignBottom) {
     const isLatinWord = latinLetters.test(word);
@@ -555,62 +590,74 @@ h2 { font-size:1.05rem; font-weight:650; }
     const pad = GLYPH_STROKE / 2;
     const left = m.actualBoundingBoxLeft + pad;
     const top = m.actualBoundingBoxAscent + pad;
-    let right = m.actualBoundingBoxRight + pad;
-    let bottom = m.actualBoundingBoxDescent + pad;
-    let stopOrigin = 0, stopDescent = 0;
+    const width = Math.max(1, left + m.actualBoundingBoxRight + pad);
+    const bottom = m.actualBoundingBoxDescent + pad;
+    const height = Math.max(1, top + bottom);
     if (hasStop) {
-      const stop = ctx.measureText("。");
-      const stopWidth = stop.actualBoundingBoxLeft + stop.actualBoundingBoxRight;
-      const gap = Math.max(0, ctx.measureText(word).actualBoundingBoxRight - stopWidth - m.actualBoundingBoxRight);
-      const stopLeft = m.actualBoundingBoxRight + gap * STOP_GAP_RATIO;
-      stopOrigin = stopLeft + stop.actualBoundingBoxLeft * STOP_SCALE;
-      stopDescent = stop.actualBoundingBoxDescent;
-      right = stopLeft + (stopWidth + pad) * STOP_SCALE;
-      bottom = Math.max(bottom, stopDescent + pad * STOP_SCALE);
+      // Sheet-relative measurements of the desktop mark. The ring and its
+      // gap no longer depend on the font's punctuation advances or bearings.
+      const diameter = frame.h * .27 * STOP_SCALE;
+      const gap = frame.h * .12 * STOP_GAP_RATIO;
+      const right = frame.x + frame.w, base = frame.y + frame.h;
+      const bodyWidth = frame.w - diameter - gap;
+      const mask = hanMask(body);
+      const inkW = mask ? mask.w / MASK_SCALE : width;
+      const inkH = mask ? mask.h / MASK_SCALE : height;
+      // Prevent short strokes from growing tall or narrow forms from growing
+      // wide. Keep the gap to the stop fixed even when the body needs less room.
+      const fitX = bodyWidth / inkW, fitY = frame.h / inkH;
+      const scaleX = Math.min(fitX, fitY * 1.22);
+      const scaleY = Math.min(fitY, fitX * 1.22);
+      const bodyW = inkW * scaleX, bodyH = inkH * scaleY;
+      const x = right - diameter - gap - bodyW;
+      const bodyY = frame.y + (frame.h - bodyH) * .45;
+      const y = Math.min(bodyY, base - diameter);
+      const radius = diameter / 2;
+      return { x, y, w:right-x, h:base-y, left, top, scaleX, scaleY, bodyY, bodyW, bodyH, mask, isLatinWord,
+        stop:{x:right-radius, y:base-radius, radius} };
     }
-    const width = Math.max(1, left + right), height = Math.max(1, top + bottom);
     const fitX = frame.w / width, fitY = frame.h / height;
-    let scaleX = fitX, scaleY = fitY;
-    if (hasStop) {
-      // Fill the slot for ordinary square characters, while preserving the
-      // proportions of naturally short or narrow glyphs such as 一 and 丨.
-      scaleX = Math.min(fitX, fitY * 1.22);
-      scaleY = Math.min(fitY, fitX * 1.22);
-    } else if (!isLatinWord) {
-      scaleX = scaleY = Math.min(fitX, fitY);
-    }
+    const scaleX = isLatinWord ? fitX : Math.min(fitX, fitY);
+    const scaleY = isLatinWord ? fitY : scaleX;
     const w = width * scaleX, h = height * scaleY;
     const anchor = boundedPosition(((frame.x + frame.w / 2) / size.w - 1 / 3) * 3);
     const x = frame.x + (frame.w - w) * anchor;
     const y = frame.y + (frame.h - h) * alignBottom;
-    // Place the stop in sheet coordinates so it stays round even if the
-    // character needs a small optical stretch to meet the column edges.
-    const stopX = x + (left + stopOrigin) * scaleX;
-    const stopBottom = y + (top + stopDescent + pad * STOP_SCALE) * scaleY;
-    const stopY = stopBottom - (stopDescent + pad) * STOP_SCALE * scaleX;
-    return { x, y, w, h, left, top, scaleX, scaleY, isLatinWord, hasStop, stopX, stopY };
+    return { x, y, w, h, left, top, scaleX, scaleY, bodyY:y, isLatinWord };
   }
 
   function drawGlyph(ctx, word, fit, ink, opacity) {
-    const { x, y, left, top, scaleX, scaleY } = fit;
+    const { x, bodyY, left, top, scaleX, scaleY, stop } = fit;
     ctx.save();
     ctx.globalAlpha = opacity;
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
     ctx.lineWidth = GLYPH_STROKE;
     ctx.lineJoin = "round";
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scaleX, scaleY);
-    const body = fit.hasStop ? word.slice(0, -1) : word;
-    ctx.strokeText(body, left, top);
-    ctx.fillText(body, left, top);
-    ctx.restore();
-    if (fit.hasStop) {
-      ctx.translate(fit.stopX, fit.stopY);
-      ctx.scale(STOP_SCALE * scaleX, STOP_SCALE * scaleX);
-      ctx.strokeText("。", 0, 0);
-      ctx.fillText("。", 0, 0);
+    if (fit.mask) {
+      const m = fit.mask;
+      if (m.ink !== ink) {
+        m.brush.globalCompositeOperation = "source-in";
+        m.brush.fillStyle = ink;
+        m.brush.fillRect(m.x, m.y, m.w, m.h);
+        m.ink = ink;
+      }
+      ctx.drawImage(m.surface, m.x, m.y, m.w, m.h, x, bodyY, fit.bodyW, fit.bodyH);
+    } else {
+      ctx.save();
+      ctx.translate(x, bodyY);
+      ctx.scale(scaleX, scaleY);
+      const body = stop ? word.slice(0, -1) : word;
+      ctx.strokeText(body, left, top);
+      ctx.fillText(body, left, top);
+      ctx.restore();
+    }
+    if (stop) {
+      ctx.beginPath();
+      ctx.arc(stop.x, stop.y, stop.radius, 0, Math.PI * 2);
+      ctx.moveTo(stop.x + stop.radius * STOP_HOLE_RATIO, stop.y);
+      ctx.arc(stop.x, stop.y, stop.radius * STOP_HOLE_RATIO, 0, Math.PI * 2);
+      ctx.fill("evenodd");
     }
     ctx.restore();
   }
