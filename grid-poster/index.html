@@ -54,7 +54,6 @@ main {
 .color-icon { position:relative; display:block; width:22px; height:20px; }
 .color-icon i { position:absolute; left:0; top:0; width:15px; height:15px; border-radius:50%; background:var(--pair-bg, var(--lime)); box-shadow:inset 0 0 0 1px #ffffff61; }
 .color-icon i + i { top:5px; left:7px; background:var(--pair-ink,#19191b); }
-@keyframes swipe-hand { 0%,100% { transform:translateX(-3px); } 48% { transform:translateX(5px); } }
 .hit-focus { pointer-events: none; }
 .hit-focus:focus-visible { position: absolute; z-index: 2; background: #ffffff16; }
 #crop-guide { position: absolute; pointer-events: none; }
@@ -76,7 +75,6 @@ main {
 #word-form button { width: 44px; height: 44px; }
 #word-error { grid-column: 1/-1; padding: 4px; font-size: 12px; line-height: 1.4; }
 #word-error:empty { display: none; }
-dialog { border:0; margin:auto; max-height:90dvh; overflow:auto; }
 h2 { font-size:1.05rem; font-weight:650; }
 #dock { --tool-surface:#242526; --tool-text:#fafaf8; --tool-muted:#c6c7c4; --tool-tint:#d7ed8b;
   position:fixed; z-index:5; left:50%; bottom:max(env(safe-area-inset-bottom), clamp(22px,7dvh,68px)); transform:translateX(-50%);
@@ -131,45 +129,83 @@ h2 { font-size:1.05rem; font-weight:650; }
 #download { display:flex; align-items:center; justify-content:center; gap:7px; border-radius:12px;
   background:var(--tool-tint); color:#202118; text-decoration:none; font-weight:650; }
 #download[aria-busy=true] { opacity:.55; pointer-events:none; }
-#coach { position:fixed; z-index:6; display:flex; align-items:center; gap:4px; max-width:calc(100vw - 16px);
-  background:#292a27; color:#fff; border-radius:14px; padding:0 4px 0 10px; box-shadow:0 4px 14px #0002; }
-#coach::after { content:""; position:absolute; left:var(--tip-x,50%); margin-left:-5px; bottom:-4px; width:9px; height:9px; background:inherit; transform:rotate(45deg); }
-#coach.below::after { bottom:auto; top:-4px; }
-#coach-text { font-size:.8125rem; line-height:1.4; }
-#coach-icon { display:grid; place-items:center; margin-right:3px; }
-#coach-icon svg { width:16px; height:16px; }
-#coach[data-tip=drag] #coach-icon { animation:swipe-hand 1.55s ease-in-out infinite; }
-#coach button { width:44px; min-height:44px; flex-shrink:0; }
-#coach button svg { width:15px; height:15px; }
-#coach-close { color:#c8c9c4; }
+#coach {
+  position: fixed;
+  z-index: 6;
+  width: min(18.5rem, calc(100% - 24px));
+  padding: 12px;
+  color: #24271f;
+  background: #fbfbf4;
+  border: 1px solid #b8bbab;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgb(25 31 18 / 14%);
+  text-align: left;
+  pointer-events: none;
+}
+#coach::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-x, 50%);
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: #fbfbf4;
+  border: solid #b8bbab;
+  border-width: 0 1px 1px 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+#coach.below::after { top: -6px; bottom: auto; transform: translateX(-50%) rotate(225deg); }
+#coach[data-side="left"]::after {
+  top: var(--tip-y, 50%); bottom: auto; left: auto; right: -6px;
+  transform: translateY(-50%) rotate(-45deg);
+}
+#coach[data-side="right"]::after {
+  top: var(--tip-y, 50%); bottom: auto; left: -6px;
+  transform: translateY(-50%) rotate(135deg);
+}
+.coach-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #4c5442;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#coach-icon { display: grid; place-items: center; }
+#coach-icon svg { display: block; width: 1.125rem; height: 1.125rem; }
+#coach-text {
+  margin: 5px 0 10px;
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.coach-actions, .coach-paging { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.coach-paging { max-width: 100%; margin-inline-start: auto; justify-content: flex-end; }
+.coach-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 10px;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+#coach-close { color: #4c5442; }
+#coach-prev { background: #e9ecdf; }
+#coach-next { background: #34402a; color: #fff; }
+#coach button:focus-visible { outline: 3px solid #254a82; outline-offset: 2px; }
+#coach button:disabled { opacity: 1; color: #64695c; background: #f0f1e9; cursor: default; }
 #word { text-transform:uppercase; }
 #status { pointer-events: none; position: fixed; z-index: 6; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #303033; padding: 9px 13px; border-radius: 8px; color: white; max-width: 94vw; width: max-content; font-size: 12px; text-align: center; }
 #status:empty { display: none; }
-#intro-guide { color-scheme: light; color: #191b13; width: var(--paper-width); max-width: 365px; padding: clamp(15px, 2.5vw, 26px); border-radius: 0; background: var(--lime); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; overflow: auto; }
-#intro-guide::backdrop { background: transparent; }
-body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
-.intro-heading { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.intro-heading h2 { font-size: clamp(19px, 3.7vw, 24px); font-weight: 800; letter-spacing: -.06em; }
-#intro-title:focus { outline: none; }
-#intro-skip { min-width: 44px; min-height: 44px; font-size: 12px; color: #3a421d; }
-.intro-lessons { display: grid; gap: clamp(13px, 2vh, 20px); margin: 14px 0 22px; }
-.intro-lesson { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 9px; align-items: start; }
-.intro-lesson svg { width: 26px; height: 26px; display: block; }
-.intro-lesson b { display: block; font-size: 14px; font-weight: 700; line-height: 1.5; }
-.intro-lesson p { font-size: 12px; line-height: 1.5; color: #414925; }
-.intro-finger { animation: swipe-hand 1.55s ease-in-out infinite; }
-#intro-upload { min-height: 44px; width: 100%; background: #23241f; color: white; font-size: 14px; font-weight: 600; border-radius: 22px; }
-#intro-upload svg { width: 17px; height: 17px; }
-@media (max-width: 350px) { #intro-guide { padding: 12px; } .intro-lesson { gap: 6px; grid-template-columns: 22px minmax(0,1fr); } .intro-lesson svg { width: 21px; } .intro-lessons { gap: 9px; margin: 8px 0 14px; } }
-@media (max-height: 480px) { #intro-guide { width: min(360px, calc(100vw - 28px)); border-radius: 12px; box-shadow: 0 6px 24px #0002; } .intro-lessons { margin: 6px 0 12px; gap: 5px; } }
-@media (prefers-reduced-motion: reduce) { .intro-finger { animation: none; } }
-
-.intro-lessons { margin-bottom:12px; }
 @media (max-height: 500px) { #dock { bottom:max(8px,env(safe-area-inset-bottom)); } .tool-row button { min-height:44px; min-width:64px; flex-direction:row; gap:6px; } #tool-panel { max-height:calc(100dvh - 76px); } }
-@media (prefers-reduced-motion: reduce) { #coach-icon,.tool-row button,.setting-row input:before { animation:none!important; transition:none; } }
+@media (prefers-reduced-motion: reduce) { .tool-row button,.setting-row input:before { transition:none; } }
 
-#coach { pointer-events:none; }
-#coach button { pointer-events:auto; }
 @media (max-height:500px) { .crop-panel { bottom:max(env(safe-area-inset-bottom),8px); } }
 </style>
 </head>
@@ -214,7 +250,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
         </div>
         <div id="layout-panel" class="tool-page" hidden>
           <div class="layout-pager"><button id="previous-layout"><span class="back" data-icon="right"></span>上一版</button><button id="next-layout">下一版<span data-icon="right"></span></button></div>
-          <label class="setting-row"><span>三栏底纹</span><input id="show-columns" type="checkbox" role="switch" checked autocomplete="off"></label>
+          <label class="setting-row"><span>三栏底纹</span><input id="show-columns" type="checkbox" role="switch" autocomplete="off"></label>
           <label class="setting-row"><span>显示辅助线</span><input id="show-guides" type="checkbox" role="switch" checked autocomplete="off"></label>
           <button class="action-row" id="replay-tips"><span data-icon="help"></span>重看操作提示<span data-icon="right"></span></button>
         </div>
@@ -232,34 +268,20 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
       </div>
     </div>
     <aside id="coach" aria-label="画板操作提示" hidden>
-      <span id="coach-icon" aria-hidden="true"></span><span id="coach-text" role="status"></span>
-      <button id="coach-next" aria-label="下一条提示" data-icon="right"></button><button id="coach-close" aria-label="结束操作提示" data-icon="close"></button>
+      <div class="coach-message" role="status" aria-live="polite" aria-atomic="true">
+        <div class="coach-meta"><span id="coach-icon" aria-hidden="true"></span><span id="coach-step"></span></div>
+        <p id="coach-text"></p>
+      </div>
+      <div class="coach-actions">
+        <button id="coach-close" type="button">跳过</button>
+        <div class="coach-paging">
+          <button id="coach-prev" type="button">返回</button>
+          <button id="coach-next" type="button">下一步</button>
+        </div>
+      </div>
     </aside>
     <input id="upload-file" type="file" accept="image/*" hidden>
   </main>
-
-  <dialog id="intro-guide" aria-labelledby="intro-title">
-    <div class="intro-heading"><h2 id="intro-title" tabindex="-1" autofocus>编辑手势</h2><button id="intro-skip">跳过</button></div>
-    <div class="intro-lessons">
-      <div class="intro-lesson">
-        <svg class="intro-swipe" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 7 3-3M3 7l3 3m-2-3h21m-2-3 3 3-3 3"/><path class="intro-finger" d="M12 20v-7a2 2 0 0 1 4 0v4l3-1 4 2c1 .5 2 1.4 1.7 3l-1 5a2 2 0 0 1-2 1.6H16c-1 0-1.7-.5-2.3-1.2l-4.4-5a1.5 1.5 0 0 1 2-2.2z"/></svg>
-        <div><b>拖动画面换版</b><p>从照片、文字或空白处拖动，松手吸附</p></div>
-      </div>
-      <div class="intro-lesson">
-        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8V5h20v3M16 6v18m-4 0h8"/><path d="m22 25 4-4 2 2-4 4-3 1z"/></svg>
-        <div><b>点一下大字</b><p>一个汉字或 1–8 个字母</p></div>
-      </div>
-      <div class="intro-lesson">
-        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v19a2 2 0 0 0 2 2h20M3 7h19a2 2 0 0 1 2 2v20"/><path d="m12 18 6-6m-4 0h4v4"/></svg>
-        <div><b>点一下照片</b><p>拖动位置，双指缩放裁切</p></div>
-      </div>
-      <div class="intro-lesson">
-        <span data-icon="palette" aria-hidden="true"></span>
-        <div><b>点下方配色</b><p>换底色、字色，或随机搭配</p></div>
-      </div>
-    </div>
-    <button id="intro-upload"><span data-icon="plus"></span>选一张照片</button>
-  </dialog>
 
   <div id="status" role="status" aria-live="polite"></div>
   <script>(() => {
@@ -606,7 +628,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
       placement: ready ? imagePlacement(image, photo, crop) : null,
       alignBottom: glyph.y + glyph.h / 2 < size.h / 2 ? 0 : 1,
       glyphOpacity: 1, titleOpacity: 1, noteOpacity: 1, imprintOpacity: 1,
-      columns: columns !== false,
+      columns: Boolean(columns),
       guideOpacity: guides ? 1 : 0,
       bg: colors.bg, ink: colors.ink,
     };
@@ -1382,21 +1404,16 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   let resizeFrame = 0;
   let guideExportPreference = null, exportSerial = 0;
   const tipKey = "poster.tooltips.v2";
+  const coach = $("#coach");
   const tips = [
-    {key:"drag", icon:"drag", text:"拖动照片、文字或空白处换版"},
-    {key:"word", icon:"text", text:"点大字，可以改字或英文词"},
-    {key:"color", icon:"palette", text:"点配色，换底色或字色"},
-    {key:"crop", icon:"crop", text:"点照片，拖动或双指缩放裁切"}
+    {key:"upload", icon:"plus", target:"#empty-upload", text:"选一张照片开始。"},
+    {key:"drag", icon:"drag", target:"#poster", text:"左右滑动画板，换个版式。"},
+    {key:"word", icon:"text", target:"#word-hit", text:"点海报上的大字，改成你想写的字。"},
+    {key:"color", icon:"palette", target:"#recolor", text:"点「配色」，换一个颜色。"},
+    {key:"crop", icon:"crop", target:"#crop-hit", text:"点照片，调整裁切。"},
+    {key:"save", icon:"download", target:"#save", text:"点「保存」，下载海报。"}
   ];
-  let tipIndex = -1, tipTimer = 0;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  function scheduleTip() {
-    clearTimeout(tipTimer);
-    const coach = $("#coach");
-    if (coach.hidden || document.hidden || reducedMotion.matches || coach.matches(":focus-within") ||
-        (matchMedia("(hover:hover)").matches && coach.matches(":hover"))) return;
-    tipTimer = setTimeout(() => { if (!coach.hidden && !document.hidden) advanceTip(); }, 6000);
-  }
+  let tipIndex = -1, tipTarget = null;
   const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh", { granularity:"grapheme" }) : null;
 
   function notify(message) {
@@ -1404,54 +1421,120 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     clearTimeout(statusTimer);
     statusTimer = setTimeout(() => { $("#status").textContent = ""; }, 3200);
   }
+  function setTipTarget(target) {
+    if (tipTarget === target) return;
+    if (tipTarget) {
+      tipTarget.removeAttribute("data-coach-target");
+      const ids = (tipTarget.getAttribute("aria-describedby") || "").split(/\s+/)
+        .filter(id => id && id !== "coach-text");
+      if (ids.length) tipTarget.setAttribute("aria-describedby", ids.join(" "));
+      else tipTarget.removeAttribute("aria-describedby");
+    }
+    tipTarget = target;
+    if (target) {
+      target.setAttribute("data-coach-target", "");
+      const ids = target.getAttribute("aria-describedby");
+      target.setAttribute("aria-describedby", ids ? ids + " coach-text" : "coach-text");
+    }
+  }
+  function hideTip() {
+    setTipTarget(null);
+    coach.hidden = true;
+  }
   function finishTips() {
-    clearTimeout(tipTimer);
+    const focusTarget = coach.contains(document.activeElement) ? tipTarget : null;
     tipIndex = -1;
-    $("#coach").hidden = true;
+    hideTip();
     try { localStorage.setItem(tipKey, "1"); } catch {}
+    focusTarget?.focus({preventScroll:true});
   }
   function startTips(replay = false) {
     if (!replay) {
       try { if (localStorage.getItem(tipKey) === "1") return; } catch {}
     }
-    tipIndex = 0;
+    tipIndex = image ? 1 : 0;
     paintTip();
+    if (replay && image) $("#coach-next").focus({preventScroll:true});
   }
   function advanceTip(key) {
-    if (tipIndex < 0 || (key && key !== tips[tipIndex].key)) return;
+    if (tipIndex < 0 || (key && tips[tipIndex].key !== key)) return;
+    if (tipIndex === 0 && !image) return;
     if (++tipIndex >= tips.length) finishTips();
     else paintTip();
   }
-  function paintTip() {
-    const coach = $("#coach");
-    const tip = tips[tipIndex];
-    coach.hidden = !tip || !image || Boolean(draftCrop) || !$("#word-form").hidden || toolsHidden || Boolean(PosterTools.current());
-    scheduleTip();
-    if (coach.hidden) return;
-    if (coach.dataset.tip !== tip.key) {
-      coach.dataset.tip = tip.key;
-      $("#coach-text").textContent = tip.text;
-      $("#coach-icon").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + icons[tip.icon] + '</svg>';
-      $("#coach-next").setAttribute("aria-label", tipIndex === tips.length-1 ? "完成操作提示" : "下一条提示");
-    }
-    const sheet = paper.getBoundingClientRect();
-    const geo = Poster.geometry(layout, word);
-    const slot = tip.key === "crop" ? geo.photo : geo.glyph;
-    let x = sheet.left + sheet.width * (slot.x + slot.w / 2) / Poster.size.w;
-    let top = sheet.top + sheet.height * slot.y / Poster.size.h;
-    let bottom = sheet.top + sheet.height * (slot.y + slot.h) / Poster.size.h;
-    if (tip.key === "drag") { x = sheet.left + sheet.width/2; top = sheet.top; bottom = sheet.bottom; }
-    if (tip.key === "color") {
-      const btn = $("#recolor").getBoundingClientRect();
-      x = btn.left + btn.width/2; top = btn.top; bottom = btn.bottom;
-    }
+  function positionTip(anchor, requireClear = false) {
+    const viewport = window.visualViewport;
+    const left = (viewport?.offsetLeft || 0) + 8, top = (viewport?.offsetTop || 0) + 8;
+    const right = left + (viewport?.width ?? innerWidth) - 16;
+    const bottom = top + (viewport?.height ?? innerHeight) - 16;
     const w = coach.offsetWidth, h = coach.offsetHeight;
-    const left = Math.max(8,Math.min(x-w/2,document.documentElement.clientWidth-w-8));
-    const below = top < h+14;
-    coach.classList.toggle("below", below);
-    coach.style.left = left+"px";
-    coach.style.top = (below ? bottom+8 : top-h-8)+"px";
-    coach.style.setProperty("--tip-x", Math.max(12,Math.min(w-12,x-left))+"px");
+    const cx = (anchor.left + anchor.right) / 2, cy = (anchor.top + anchor.bottom) / 2;
+    const bound = (v, a, b) => Math.max(a, Math.min(v, b));
+    const dock = $("#dock").getBoundingClientRect();
+    function overlap(x,y,r) {
+      return Math.max(0, Math.min(x+w, r.right) - Math.max(x, r.left)) *
+        Math.max(0, Math.min(y+h, r.bottom) - Math.max(y, r.top));
+    }
+    // Prefer an edge above or below the target. On short landscape screens
+    // the bubble can sit beside the picture, keeping the whole frame usable.
+    const candidates = [
+      ["top", cx-w/2, anchor.top-h-10], ["bottom", cx-w/2, anchor.bottom+10],
+      ["left", anchor.left-w-10, cy-h/2], ["right", anchor.right+10, cy-h/2]
+    ];
+    let best;
+    for (const [side, rawX, rawY] of candidates) {
+      const x = bound(rawX,left,right-w), y = bound(rawY,top,bottom-h);
+      const cost = overlap(x,y,anchor) * 4 + overlap(x,y,dock) +
+        Math.hypot(x-rawX, y-rawY) * .1;
+      if (!best || cost < best.cost) best = {side,x,y,cost};
+    }
+    if (requireClear && overlap(best.x,best.y,anchor) > 0) return false;
+    coach.classList.toggle("below", best.side === "bottom");
+    coach.dataset.side = best.side;
+    coach.style.left = best.x + "px";
+    coach.style.top = best.y + "px";
+    coach.style.setProperty("--tip-x", bound(cx-best.x,14,w-14) + "px");
+    coach.style.setProperty("--tip-y", bound(cy-best.y,12,h-12) + "px");
+    return true;
+  }
+  function paintTip() {
+    const tip = tips[tipIndex];
+    if (!tip || draftCrop || !$("#word-form").hidden || toolsHidden || PosterTools.current()) {
+      hideTip();
+      return;
+    }
+    const filledUpload = tip.key === "upload" && !!image;
+    const target = $(filledUpload ? "#photo-tool" : tip.target);
+    if (target.hidden) { hideTip(); return; }
+    coach.hidden = false;
+    if (coach.dataset.tip !== tip.key || tipTarget !== target) {
+      coach.dataset.tip = tip.key;
+      $("#coach-step").textContent = "第 " + (tipIndex+1) + " 步，共 " + tips.length + " 步";
+      $("#coach-text").textContent = filledUpload ? "照片已选好。点「照片」可以更换。" : tip.text;
+      $("#coach-icon").innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + icons[tip.icon] + '</svg>';
+      const next = $("#coach-next");
+      next.textContent = !image && tipIndex === 0 ? "选照片" : tipIndex === tips.length-1 ? "完成" : "下一步";
+      next.setAttribute("aria-label",next.textContent);
+      if (tipIndex === 0 && document.activeElement === $("#coach-prev")) next.focus({preventScroll:true});
+      $("#coach-prev").hidden = tipIndex === 0;
+      setTipTarget(target);
+    }
+    $("#coach-next").disabled = !image && loading;
+    let anchor = target.getBoundingClientRect();
+    if (tip.key === "word" || tip.key === "crop") {
+      const sheet = paper.getBoundingClientRect();
+      const geometry = Poster.geometry(layout, word);
+      const slot = tip.key === "word" ? geometry.glyph : geometry.photo;
+      const sx = sheet.width / Poster.size.w, sy = sheet.height / Poster.size.h;
+      anchor = {left:sheet.left+slot.x*sx, right:sheet.left+(slot.x+slot.w)*sx,
+        top:sheet.top+slot.y*sy, bottom:sheet.top+(slot.y+slot.h)*sy};
+    } else if (tip.key === "drag") {
+      if (positionTip(anchor, true)) return;
+      // When all four outer edges are occupied, preserve a central swipe area.
+      const cx = anchor.left + anchor.width/2, cy = anchor.top + anchor.height*.45;
+      anchor = {left:cx-30,right:cx+30,top:cy-18,bottom:cy+18};
+    }
+    positionTip(anchor);
   }
   function snapshot(index) {
     return {
@@ -1462,7 +1545,9 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     };
   }
   const motion = PosterMotion.create({ canvas, count: Poster.layouts.length, snapshot, getIndex: () => layout, commit(index) {
+    const changed = layout !== index;
     layout = index;
+    if (changed) advanceTip("drag");
     if (image) { drawMain(); updateControls(); }
   } });
   function drawMain() {
@@ -1484,14 +1569,13 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     const hideTools = !image || editing;
     $("#empty-upload").hidden = Boolean(image);
     $("#dock").hidden = hideTools || toolsHidden;
-    paintTip();
     $("#crop-hit").hidden = $("#word-hit").hidden = hideTools;
     paper.classList.toggle("has-image", Boolean(image));
     paper.classList.toggle("is-cropping", Boolean(draftCrop));
     $("#crop-tools").hidden = $("#crop-guide").hidden = !draftCrop;
     $("#save").disabled = !image || editing || loading;
     canvas.dataset.layout = image ? String(layout) : "";
-    if (!image) return;
+    if (!image) { paintTip(); return; }
     const geo = Poster.geometry(layout, word), colors = versions[layout].colors;
     $("#dock").style.setProperty("--pair-bg", colors.bg);
     $("#dock").style.setProperty("--pair-ink", colors.ink);
@@ -1499,6 +1583,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     canvas.setAttribute("aria-label", "海报“" + Poster.displayWord(word) + "”，" + Poster.captionFor(word).join(" / ") +
       "。原图 " + photoDimensions + " 像素。第 " + (layout + 1) + " 版，共 " + Poster.layouts.length + " 版。拖动画面切换版式");
     $("#word-hit").setAttribute("aria-label", "编辑海报文字，当前为“" + word + "”");
+    paintTip();
   }
   function markLoading(value) {
     loading = value;
@@ -1546,7 +1631,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
       guideExportPreference = null;
       update();
       notify("");
-      startTips();
+      advanceTip("upload");
     } catch {
       if (serial === loadVersion) notify("这张照片暂时无法读取，请换一张 JPG、PNG 或 WebP。");
     } finally {
@@ -1567,7 +1652,6 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     const trigger = PosterTools.current() ? $("#tool-panel") : $("#photo-tool");
     const origin = trigger.getBoundingClientRect();
     PosterTools.close(false, true);
-    advanceTip("crop");
     draftCrop = { ...versions[layout].crop };
     locate($("#crop-guide"), Poster.geometry(layout, word).photo);
     paintCrop(); updateControls();
@@ -1592,7 +1676,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   }
   function endCrop(keep) {
     if (!draftCrop) return;
-    if (keep) versions[layout].crop = draftCrop;
+    if (keep) { versions[layout].crop = draftCrop; advanceTip("crop"); }
     draftCrop = null; update();
   }
   function wordError(value) {
@@ -1631,7 +1715,6 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   function startWord() {
     if (!image || loading || draftCrop) return;
     stopMotion();
-    advanceTip("word");
     PosterTools.close(false, true);
     const form = $("#word-form");
     form.hidden = false;
@@ -1651,6 +1734,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
         return false;
       }
       word = Poster.normalizeWord(input.value);
+      advanceTip("word");
     }
     $("#word-form").hidden = true;
     composing = false;
@@ -1677,7 +1761,6 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     clearWheel();
     const flick = last - started < 180 && Math.abs(distance) >= 18 && speed >= 0.45;
     const commit = Math.abs(distance) >= Math.min(85, width * 0.2) || flick;
-    if (commit) advanceTip("drag");
     motion.release(commit ? Math.sign(distance) : 0);
   }
   $("#workspace").addEventListener("wheel", event => {
@@ -1712,7 +1795,6 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     },
     onSwipeEnd(dir) {
       if (image && !loading && $("#word-form").hidden) {
-        if (dir) advanceTip("drag");
         motion.release(dir);
       }
     },
@@ -1756,6 +1838,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   }
   function setColor(color) {
     versions[layout].colors[colorTarget] = colorTarget === "bg" ? Palette.background(color) : color;
+    advanceTip("color");
     syncPalette(); update();
   }
   async function prepareExport() {
@@ -1787,30 +1870,6 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     }
   }
   function choosePhoto() { $("#upload-file").click(); }
-  function setUpIntro() {
-    const guide = $("#intro-guide");
-    const key = "single-glyph-poster.intro.seen.v1";
-    try {
-      if (localStorage.getItem(key) === "1") return;
-    } catch { /* File URLs and privacy settings can disable persistent storage. */ }
-
-    function rememberIntro() {
-      try { localStorage.setItem(key, "1"); } catch { /* The guide still closes for this visit. */ }
-    }
-    function dismissIntro() {
-      rememberIntro();
-      guide.close();
-    }
-    guide.addEventListener("cancel", event => { event.preventDefault(); dismissIntro(); });
-    guide.addEventListener("close", rememberIntro);
-    window.addEventListener("pagehide", () => { if (!guide.open) rememberIntro(); }, { once: true });
-    $("#intro-skip").onclick = dismissIntro;
-    $("#intro-upload").onclick = () => {
-      dismissIntro();
-      choosePhoto();
-    };
-    guide.showModal();
-  }
   $("#empty-upload").onclick = choosePhoto;
   $("#upload").onclick = () => { PosterTools.close(true,true); choosePhoto(); };
   $("#upload-file").onchange = e => {
@@ -1820,12 +1879,12 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   PosterTools.bind(id => {
     if (!image || loading || !closeWord(true)) return false;
     stopMotion();
-    if (id === "palette-panel") { advanceTip("color"); selectColorTarget("bg"); }
+    if (id === "palette-panel") selectColorTarget("bg");
     if (id === "export-panel") {
       $("#export-guides").checked = guideExportPreference ?? $("#show-guides").checked;
       prepareExport();
     }
-    $("#coach").hidden = true;
+    hideTip();
   });
   document.addEventListener("postertoolsclose", paintTip);
   $("#show-columns").onchange = $("#show-guides").onchange = () => { stopMotion(); update(); };
@@ -1834,19 +1893,19 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     prepareExport();
   };
   $("#crop-action").onclick = startCrop;
-  $("#previous-layout").onclick = () => { advanceTip("drag"); go(motion.targetIndex()-1); };
-  $("#next-layout").onclick = () => { advanceTip("drag"); go(motion.targetIndex()+1); };
-  $("#coach-next").onclick = () => advanceTip();
+  $("#previous-layout").onclick = () => go(motion.targetIndex()-1);
+  $("#next-layout").onclick = () => go(motion.targetIndex()+1);
+  $("#coach-next").onclick = () => {
+    if (!image && tipIndex === 0) choosePhoto();
+    else advanceTip();
+  };
+  $("#coach-prev").onclick = () => {
+    if (tipIndex > 0) { tipIndex--; paintTip(); }
+  };
   $("#coach-close").onclick = finishTips;
-  $("#coach").addEventListener("pointerenter", scheduleTip);
-  $("#coach").addEventListener("pointerleave", scheduleTip);
-  $("#coach").addEventListener("focusin", scheduleTip);
-  $("#coach").addEventListener("focusout", () => requestAnimationFrame(scheduleTip));
-  canvas.addEventListener("pointerdown", () => clearTimeout(tipTimer));
-  canvas.addEventListener("pointerup", scheduleTip);
-  canvas.addEventListener("pointercancel", scheduleTip);
-  document.addEventListener("visibilitychange", scheduleTip);
-  reducedMotion.addEventListener("change", scheduleTip);
+  $("#download").addEventListener("click", () => {
+    if ($("#download").hasAttribute("href")) advanceTip("save");
+  });
   $("#replay-tips").onclick = () => { PosterTools.close(true,true); startTips(true); };
   $("#crop-hit").onclick = startCrop;
   $("#word-hit").onclick = startWord;
@@ -1901,6 +1960,7 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   $("#custom").oninput = $("#custom").onchange = e => setColor(e.target.value);
   $("#shuffle").onclick = () => {
     versions[layout].colors = Palette.next(swatches, versions[layout].colors);
+    advanceTip("color");
     syncPalette(); update();
   };
   $$("dialog").forEach(dialog => {
@@ -1912,6 +1972,8 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
     });
   });
   document.addEventListener("keydown", e => {
+    if (e.defaultPrevented) return;
+    if (e.key === "Escape" && !coach.hidden) { e.preventDefault(); finishTips(); return; }
     if (!image || $("dialog[open]") || PosterTools.current() || !$("#word-form").hidden) return;
     if (draftCrop) {
       if (e.key === "Escape") { e.preventDefault(); endCrop(false); }
@@ -1943,8 +2005,16 @@ body:has(#intro-guide[open]) #empty-upload { visibility: hidden; }
   new ResizeObserver(resizePreview).observe(paper);
   window.addEventListener("resize", scheduleResize);
   window.visualViewport?.addEventListener("resize", scheduleResize);
-  window.visualViewport?.addEventListener("scroll", positionWordForm);
-  setUpIntro();
+  window.visualViewport?.addEventListener("scroll", scheduleResize);
+  canvas.tabIndex = 0;
+  canvas.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
+  const entry = new URL(location.href);
+  const replay = entry.searchParams.get("guide") === "1";
+  if (replay) {
+    entry.searchParams.delete("guide");
+    try { history.replaceState(history.state, "", entry.href); } catch {}
+  }
+  startTips(replay);
 })();
 </script>
 </body>
